@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ReviewPal — Verified Review Rewards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Compat SDK (Zero-Build Cloud Realtime DB) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+    }
+    .admin-card {
+      background: rgba(30, 41, 59, 0.9);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(71, 85, 105, 0.65);
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-proof-area, #print-proof-area * { visibility: visible; }
+      #print-proof-area { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; color: #000 !important; padding: 24px; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 max-w-[90vw] text-center pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. USER PORTAL (LIGHT MODE, MOBILE-FIRST)                 -->
+  <!-- ========================================================= -->
+  <div id="user-portal" class="min-h-screen flex flex-col max-w-md mx-auto bg-gradient-to-b from-indigo-50/70 via-slate-50 to-white shadow-sm">
+    
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">R</div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-base leading-tight text-slate-900">ReviewPal</h1>
+            <span id="cloud-badge" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700">Local</span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-medium">Verified Review Rewards</p>
+        </div>
+      </div>
+      <button type="button" onclick="openProfileModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+        <span id="header-profile-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span>Profile</span>
+      </button>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 px-4 py-4 space-y-5">
+
+      <!-- Wallet Card -->
+      <section class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white p-5 shadow-lg shadow-indigo-200">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs text-indigo-100 font-medium uppercase tracking-wider">Approved Balance</p>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="user-approved-coins" class="text-3xl font-extrabold">0</span>
+              <span class="text-sm font-semibold text-indigo-200">Coins</span>
+            </div>
+            <p class="text-[11px] text-indigo-200 mt-0.5">1 Coin = ₹1 &bull; Min Withdraw: 50 Coins</p>
+          </div>
+          <button type="button" onclick="openWithdrawModal()" class="px-3.5 py-2 rounded-2xl bg-white text-indigo-700 font-bold text-xs shadow hover:bg-indigo-50 active:scale-95 transition">
+            Withdraw UPI
+          </button>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-white/15 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5 text-indigo-100">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+            <span>48h Locked:</span>
+            <strong id="user-pending-coins" class="text-white">0 Coins</strong>
+          </div>
+          <button type="button" onclick="switchUserTab('history')" class="underline text-indigo-100 hover:text-white font-medium">My History</button>
+        </div>
+      </section>
+
+      <!-- Profile Binding Warning -->
+      <div id="profile-warning" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-3">
+        <div class="text-amber-600 text-lg leading-none">⚠️</div>
+        <div class="flex-1">
+          <p class="text-xs font-bold text-amber-900">Bind Your Google Profile</p>
+          <p class="text-[11px] text-amber-800 mt-0.5">Save your Google Maps contributor profile link before submitting any review.</p>
+          <button type="button" onclick="openProfileModal()" class="mt-2 px-3 py-1 rounded-xl bg-amber-600 text-white text-[11px] font-bold">Bind Now</button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex bg-slate-200/70 p-1 rounded-2xl">
+        <button type="button" id="utab-tasks" onclick="switchUserTab('tasks')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition">Active Tasks</button>
+        <button type="button" id="utab-history" onclick="switchUserTab('history')" class="flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition">My Submissions</button>
+      </div>
+
+      <!-- Active Tasks -->
+      <section id="user-tasks-view" class="space-y-3.5"></section>
+
+      <!-- User History -->
+      <section id="user-history-view" class="hidden space-y-3"></section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-4 py-5 border-t border-slate-200/80 text-center space-y-2">
+      <p class="text-[11px] text-slate-400">&copy; 2026 ReviewPal &bull; 100% Verified Reviews</p>
+      
+      <!-- DNSExit Verification Link Slot -->
+      <div id="dnsexit-slot" class="text-[10px] text-slate-400">
+        <!-- DNSExit link goes here -->
+      </div>
+
+      <div class="pt-1 flex justify-center">
+        <button type="button" onclick="openAdminGate()" title="Admin Command Center" class="p-2 rounded-full text-slate-300 hover:text-slate-600 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. ADMIN PIN GATE                                         -->
+  <!-- ========================================================= -->
+  <div id="admin-pin-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-3xl bg-slate-900 border border-slate-700 p-6 text-white shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="font-bold text-base">Admin Command Center</h2>
+        <button type="button" onclick="closeModal('admin-pin-modal')" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Enter your Admin PIN to continue (Default: <code class="text-indigo-400">1234</code>).</p>
+      <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" class="w-full px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-center text-lg tracking-widest focus:outline-none focus:border-indigo-500" />
+      <button type="button" onclick="verifyAdminPin()" class="mt-4 w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm transition">Unlock Admin</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. ADMIN COMMAND CENTER (DARK SLATE, MULTI-USER CLOUD)    -->
+  <!-- ========================================================= -->
+  <div id="admin-portal" class="hidden min-h-screen bg-slate-950 text-slate-100 pb-10">
+    <!-- Admin Header -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-indigo-500 text-white flex items-center justify-center font-extrabold">A</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-extrabold text-sm sm:text-base text-white">ReviewPal Admin AI</h1>
+              <span id="admin-cloud-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Local Mode</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Multi-User Command Center</p>
+          </div>
+        </div>
+        <button type="button" onclick="exitAdmin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+          &larr; User Portal
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto px-4 py-4 space-y-5">
+      <!-- Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Active Venues</p>
+          <p id="stat-venues" class="text-2xl font-extrabold text-white mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Pending Reviews</p>
+          <p id="stat-pending" class="text-2xl font-extrabold text-amber-400 mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Approved Live</p>
+          <p id="stat-approved" class="text-2xl font-extrabold text-emerald-400 mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Pending Payouts</p>
+          <p id="stat-payouts" class="text-2xl font-extrabold text-indigo-400 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button type="button" onclick="switchAdminTab('restaurants')" id="atab-restaurants" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">Restaurants</button>
+        <button type="button" onclick="switchAdminTab('queue')" id="atab-queue" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Verify Queue</button>
+        <button type="button" onclick="switchAdminTab('scout')" id="atab-scout" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Auto-Scout AI</button>
+        <button type="button" onclick="switchAdminTab('mailer')" id="atab-mailer" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Proof &amp; Mailer</button>
+        <button type="button" onclick="switchAdminTab('payouts')" id="atab-payouts" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">UPI Payouts</button>
+        <button type="button" onclick="switchAdminTab('settings')" id="atab-settings" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Cloud &amp; API</button>
+      </div>
+
+      <!-- TAB 1: RESTAURANTS -->
+      <section id="admin-tab-restaurants" class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-sm text-slate-200">Manage Restaurants</h2>
+          <button type="button" onclick="openRestFormModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">+ Add Restaurant</button>
+        </div>
+        <div id="admin-rest-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </section>
+
+      <!-- TAB 2: VERIFICATION QUEUE -->
+      <section id="admin-tab-queue" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="font-bold text-xs text-indigo-300 uppercase tracking-wider">Quick Rare-Key Verifier</h3>
+          <p class="text-[11px] text-slate-400">Paste a live Google Maps review text and enter its Assigned Review ID to check whether the rare anchor phrase is present.</p>
+          <div class="flex gap-2">
+            <input id="qv-id" type="number" min="0" max="1999" placeholder="Review ID (e.g. 0)" class="w-36 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <button type="button" onclick="runQuickVerifier()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Verify Key</button>
+          </div>
+          <textarea id="qv-text" rows="2" placeholder="Paste review text here..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"></textarea>
+          <div id="qv-result" class="text-xs font-semibold hidden"></div>
+        </div>
+
+        <h2 class="font-bold text-sm text-slate-200">All User Submissions</h2>
+        <div id="admin-queue-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: AUTO-SCOUT AI -->
+      <section id="admin-tab-scout" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 class="font-bold text-sm text-white">Auto-Scout Agent (Gemini + Google Search)</h2>
+            <p class="text-[11px] text-slate-400">Discover upscale or mid-luxury restaurants with lower Google Maps ratings (2.5–4.3 stars) and extract contact details.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="scout-region" type="text" placeholder="City / Country (e.g. Dubai, London, Delhi)" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input id="scout-reward" type="number" value="15" min="1" placeholder="Default Coins" class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="scout-autoadd" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-indigo-600" />
+              <span>Auto-Publish directly to User Portal</span>
+            </label>
+            <button type="button" id="btn-run-scout" onclick="runAutoScout()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+              Run Auto-Scout
+            </button>
+          </div>
+        </div>
+        <div id="scout-results" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 4: PROOF BUNDLER & AUTO-MAILER -->
+      <section id="admin-tab-mailer" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-bold text-sm text-white">Proof Bundler &amp; Auto-Mailer Agent</h2>
+          <p class="text-[11px] text-slate-400">Select a restaurant to bundle all approved live Google Maps review links, generate an outreach draft, or print/save as PDF.</p>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <select id="mailer-rest-select" onchange="loadProofBundle()" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"></select>
+            <button type="button" id="btn-draft-ai" onclick="draftEmailWithAI()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white">AI Draft Email</button>
+            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Print / PDF</button>
+          </div>
+        </div>
+
+        <div id="mailer-workspace" class="hidden space-y-4">
+          <div id="print-proof-area" class="admin-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-start border-b border-slate-700 pb-3">
+              <div>
+                <h3 id="proof-rest-title" class="font-bold text-base text-white"></h3>
+                <p id="proof-rest-email" class="text-xs text-indigo-300"></p>
+              </div>
+              <span id="proof-count-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"></span>
+            </div>
+            <div id="proof-links-list" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div class="admin-card rounded-2xl p-4 space-y-3">
+            <label class="block text-xs font-bold text-slate-300">Email Subject</label>
+            <input id="mail-subject" type="text" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <label class="block text-xs font-bold text-slate-300">Email Body</label>
+            <textarea id="mail-body" rows="8" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white leading-relaxed"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="dispatchViaWebhook()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Send via Webhook</button>
+              <button type="button" onclick="openMailto()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Open Mail App</button>
+              <button type="button" onclick="copyEmailDraft()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Copy Email</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: UPI PAYOUTS -->
+      <section id="admin-tab-payouts" class="hidden space-y-3">
+        <h2 class="font-bold text-sm text-slate-200">User Withdrawal Requests</h2>
+        <div id="admin-payouts-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 6: CLOUD & API SETTINGS -->
+      <section id="admin-tab-settings" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-bold text-sm text-white">Firebase Cloud Sync (Multi-User Database)</h2>
+          <p class="text-[11px] text-slate-400">Paste your <code class="text-indigo-300">firebaseConfig</code> JSON below or embed it in <code class="text-indigo-300">EMBEDDED_FIREBASE_CONFIG</code> inside the HTML source so all users sync to Firestore in real time.</p>
+          <textarea id="set-firebase-json" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-emerald-300"></textarea>
+        </div>
+
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-bold text-sm text-white">AI &amp; Security Settings</h2>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Gemini API Key (for Auto-Scout &amp; AI Email Drafter)</label>
+            <input id="set-gemini-key" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Email Webhook URL (Optional — Make.com / Zapier / Brevo)</label>
+            <input id="set-webhook-url" type="url" placeholder="https://hook.eu2.make.com/..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Admin PIN</label>
+            <input id="set-admin-pin" type="text" maxlength="8" class="w-40 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+            <input id="set-auto-dispatch" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-indigo-600" />
+            <span>Auto-Dispatch Webhook when Restaurant Target Count is Hit</span>
+          </label>
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button type="button" onclick="saveAdminSettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Save &amp; Connect Cloud</button>
+            <button type="button" onclick="seedCloudDefaults()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Push Sample Venues to Cloud</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS                                                    -->
+  <!-- ========================================================= -->
+
+  <!-- Task Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl">
+      <div class="flex justify-between items-start">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">Verified Task</span>
+          <h3 id="tm-name" class="font-extrabold text-lg text-slate-900 mt-1"></h3>
+          <p id="tm-loc" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeModal('task-modal')" class="text-slate-400 hover:text-slate-700 text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-slate-800">Step 1: Copy Your Unique Review</span>
+          <span id="tm-review-id" class="text-[10px] font-mono bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md"></span>
+        </div>
+        <p id="tm-review-text" class="text-xs text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-slate-200 select-all"></p>
+        <button type="button" onclick="copyAssignedReview()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-95 transition">
+          1-Tap Copy Review
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-indigo-950">Step 2: Post on Google Maps</p>
+          <p class="text-[11px] text-indigo-700">Leave a 5-star review with this text and copy your share link.</p>
+        </div>
+        <a id="tm-gmap-link" href="#" target="_blank" rel="noopener" class="shrink-0 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Open Map &rarr;</a>
+      </div>
+
+      <div class="space-y-2.5">
+        <label class="block text-xs font-bold text-slate-800">Step 3: Paste Your Live Review Share Link</label>
+        <input id="tm-share-url" type="url" placeholder="https://maps.app.goo.gl/..." class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-300 text-xs focus:outline-none focus:border-indigo-600" />
+        <p class="text-[10px] text-slate-500">Coins remain locked for 48 hours and move to Approved Balance once verified.</p>
+        <button type="button" id="btn-submit-review" onclick="submitUserReview()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition">
+          Submit for Verification
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profile-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-base text-slate-900">Google Profile &amp; UPI</h3>
+        <button type="button" onclick="closeModal('profile-modal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Google Display Name</label>
+        <input id="prof-name" type="text" placeholder="e.g. Alex Morgan" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Google Maps Contributor Profile Link</label>
+        <input id="prof-gmap" type="url" placeholder="https://maps.app.goo.gl/... or google.com/maps/contrib/..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Default UPI ID</label>
+        <input id="prof-upi" type="text" placeholder="yourname@upi" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <button type="button" onclick="saveUserProfile()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Save Profile</button>
+    </div>
+  </div>
+
+  <!-- Withdraw Modal -->
+  <div id="withdraw-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-base text-slate-900">Withdraw via UPI</h3>
+        <button type="button" onclick="closeModal('withdraw-modal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600">Available Approved Balance: <strong id="wd-avail" class="text-indigo-600">0 Coins</strong></p>
+      <input id="wd-amount" type="number" min="50" placeholder="Enter Coins (Min 50)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      <input id="wd-upi" type="text" placeholder="UPI ID (e.g. name@okaxis)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      <button type="button" onclick="submitWithdrawal()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Request Payout</button>
+    </div>
+  </div>
+
+  <!-- Add/Edit Restaurant Modal -->
+  <div id="rest-form-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-5 text-white space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 id="rf-title" class="font-bold text-base">Add Restaurant</h3>
+        <button type="button" onclick="closeModal('rest-form-modal')" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <input id="rf-id" type="hidden" />
+      <input id="rf-name" type="text" placeholder="Restaurant Name" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-loc" type="text" placeholder="City, Country (e.g. New York, USA)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-gmap" type="url" placeholder="Google Maps URL" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-email" type="email" placeholder="Business Email (for Proof Report)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Reward Coins</label>
+          <input id="rf-coins" type="number" value="15" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Target Reviews</label>
+          <input id="rf-target" type="number" value="20" min="1" max="2000" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+        </div>
+      </div>
+      <button type="button" onclick="saveRestaurantForm()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-bold text-xs">Save Restaurant</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC + FIREBASE MULTI-USER SYNC              -->
+  <!-- ========================================================= -->
+  <script>
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAzeTkfbCPCsrP9KbhSenb21KMm0AQu7YY",
+      authDomain: "web01-13dc1.firebaseapp.com",
+      projectId: "web01-13dc1",
+      storageBucket: "web01-13dc1.firebasestorage.app",
+      messagingSenderId: "916245233563",
+      appId: "1:916245233563:web:d5937ce6775562fa11ab3e",
+      measurementId: "G-E6DWL425SX"
+    };
+
+    // ---------- 1. DETERMINISTIC 2,000-REVIEW ENGINE ----------
+    const OPENERS = [
+      "Stepping inside felt like a quiet retreat from the city rush,",
+      "From the very first course, the culinary precision stood out,",
+      "Rarely do you find a dining room with such understated elegance,",
+      "Every detail at the table reflected quiet craftsmanship,",
+      "The evening unfolded with a remarkably calm rhythm,",
+      "Right from the welcome at the entrance, the tone was set,",
+      "Unlike typical upscale spots, the atmosphere felt genuinely composed,",
+      "It was refreshing to experience a kitchen focused on subtle balance,",
+      "The transition from starters to mains felt seamlessly orchestrated,",
+      "What immediately caught my attention was the refined attention to detail,"
+    ];
+
+    const RARE_ANCHORS = [
+      "especially the unhurried pacing between courses",
+      "highlighted by the velvety acoustic balance in the room",
+      "paired with thoughtfully layered flavor profiles",
+      "supported by impeccable tableside poise throughout",
+      "framed by warmly calibrated lighting across the dining area",
+      "anchored by a subtle aromatic depth in every dish",
+      "elevated by effortlessly composed plating on each plate",
+      "matched with a refined hospitality rhythm that never felt rushed",
+      "complemented by crisp linen textures and serene table spacing",
+      "distinguished by a delicate contrast of warm and bright notes",
+      "backed by quietly attentive staff who anticipated every need",
+      "shaped by a restrained yet confident culinary hand",
+      "accented by an inviting stillness rare for a busy evening",
+      "defined by clean, lingering finishes on the palate",
+      "enriched by tasteful tableware and unhurried conversation space",
+      "marked by a graceful balance between richness and lightness",
+      "underscored by seamless coordination from kitchen to table",
+      "enhanced by an intimate glow that made the space feel timeless",
+      "guided by a thoughtful progression of textures and temperatures",
+      "rounded out by polished, unpretentious warmth from the hosts"
+    ];
+
+    const CLOSINGS = [
+      "—making the entire evening feel genuinely restorative.",
+      "—leaving a lingering impression long after the final bite.",
+      "—turning a simple dinner into a quietly memorable occasion.",
+      "—setting a benchmark that very few dining rooms reach.",
+      "—proving that true luxury lies in restraint and consistency.",
+      "—giving us every reason to return for a slower weekend meal.",
+      "—earning a permanent spot on my personal dining shortlist.",
+      "—delivering an experience that felt curated rather than routine.",
+      "—making the time at the table pass far too quickly.",
+      "—offering a level of composure that is hard to forget."
+    ];
+
+    function getReviewById(id) {
+      const safeId = Math.abs(parseInt(id, 10) || 0) % 2000;
+      const o = Math.floor(safeId / 200);
+      const a = Math.floor((safeId % 200) / 10);
+      const c = safeId % 10;
+      return {
+        id: safeId,
+        fullReview: `${OPENERS[o]} ${RARE_ANCHORS[a]} ${CLOSINGS[c]}`,
+        verificationKey: RARE_ANCHORS[a]
+      };
+    }
+
+    function verifyReviewText(assignedId, text) {
+      const { verificationKey } = getReviewById(assignedId);
+      const cleanText = (text || "").toLowerCase().replace(/\s+/g, " ").trim();
+      return cleanText.includes(verificationKey.toLowerCase());
+    }
+
+    // ---------- 2. STATE & CLOUD SYNC ----------
+    const STORAGE_KEY = "reviewpal_v4_state";
+
+    function getOrCreateDeviceUserId() {
+      let uid = localStorage.getItem("reviewpal_uid");
+      if (!uid) {
+        uid = "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("reviewpal_uid", uid);
+      }
+      return uid;
+    }
+
+    const CURRENT_USER_ID = getOrCreateDeviceUserId();
+
+    const DEFAULT_STATE = {
+      settings: {
+        adminPin: "1234",
+        geminiKey: "",
+        webhookUrl: "",
+        autoDispatch: false,
+        firebaseJson: ""
+      },
+      user: {
+        id: CURRENT_USER_ID,
+        name: "",
+        gmapProfile: "",
+        upiId: ""
+      },
+      restaurants: [
+        {
+          id: "rest_1",
+          name: "The Russian Tea Room",
+          location: "Midtown Manhattan, New York",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=The+Russian+Tea+Room+New+York",
+          email: "info@russiantearoomnyc.com",
+          rewardCoins: 20,
+          targetCount: 25,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000003
+        },
+        {
+          id: "rest_2",
+          name: "Indian Garden Mall Of Scandinavia",
+          location: "Solna, Stockholm, Sweden",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=Indian+Garden+Mall+Of+Scandinavia",
+          email: "info@indiangarden.nu",
+          rewardCoins: 15,
+          targetCount: 20,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000002
+        },
+        {
+          id: "rest_3",
+          name: "Dine House by Eleven Course",
+          location: "Rohini, New Delhi, India",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=Dine+House+by+Eleven+Course+Rohini",
+          email: "contact@elevencourse.in",
+          rewardCoins: 10,
+          targetCount: 15,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000001
+        }
+      ],
+      submissions: [],
+      withdrawals: [],
+      scoutedLeads: []
+    };
+
+    let state = loadLocalState();
+    let db = null;
+    let isCloudConnected = false;
+    let currentTaskContext = null;
+
+    function cloneDefaultState() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...cloneDefaultState(),
+          ...parsed,
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          user: { ...DEFAULT_STATE.user, ...(parsed.user || {}), id: CURRENT_USER_ID },
+          restaurants: Array.isArray(parsed.restaurants) && parsed.restaurants.length > 0 ? parsed.restaurants : cloneDefaultState().restaurants,
+          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+          withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+          scoutedLeads: Array.isArray(parsed.scoutedLeads) ? parsed.scoutedLeads : []
+        };
+      } catch {
+        return cloneDefaultState();
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Storage write warning:", e);
+      }
+    }
+
+    function mergeCollectionById(localList, cloudList) {
+      const map = new Map();
+      (Array.isArray(localList) ? localList : []).forEach(item => {
+        if (item && item.id) map.set(item.id, item);
+      });
+      (Array.isArray(cloudList) ? cloudList : []).forEach(item => {
+        if (item && item.id) {
+          const existing = map.get(item.id);
+          map.set(item.id, existing ? { ...existing, ...item } : item);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function refreshActiveView() {
+      renderUserPortal();
+      const adminVisible = !document.getElementById("admin-portal").classList.contains("hidden");
+      if (adminVisible) {
+        renderAdminAll();
+      }
+    }
+
+    function initCloudDatabase() {
+      let cfg = EMBEDDED_FIREBASE_CONFIG;
+      if ((!cfg || !cfg.projectId) && state.settings.firebaseJson) {
+        try {
+          cfg = JSON.parse(state.settings.firebaseJson);
+        } catch (e) {
+          console.warn("Invalid Firebase JSON in settings");
+        }
+      }
+      if (!cfg || !cfg.projectId || typeof firebase === "undefined") {
+        updateCloudBadges(false);
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        db = firebase.firestore();
+        isCloudConnected = true;
+        updateCloudBadges(true);
+
+        if (Array.isArray(window._unsubCloud)) {
+          window._unsubCloud.forEach(fn => {
+            try { fn(); } catch (_) {}
+          });
+        }
+        window._unsubCloud = [];
+
+        const unsubRests = db.collection("restaurants").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          const merged = mergeCollectionById(state.restaurants, cloudList);
+          merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          state.restaurants = merged;
+          saveLocalState();
+          refreshActiveView();
+        }, err => console.warn("Restaurants listener:", err));
+
+        const unsubSubs = db.collection("submissions").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          const merged = mergeCollectionById(state.submissions, cloudList);
+          merged.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          state.submissions = merged;
+          saveLocalState();
+          refreshActiveView();
+        }, err => console.warn("Submissions listener:", err));
+
+        const unsubWds = db.collection("withdrawals").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          const merged = mergeCollectionById(state.withdrawals, cloudList);
+          merged.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          state.withdrawals = merged;
+          saveLocalState();
+          refreshActiveView();
+        }, err => console.warn("Withdrawals listener:", err));
+
+        window._unsubCloud.push(unsubRests, unsubSubs, unsubWds);
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        updateCloudBadges(false);
+      }
+    }
+
+    function updateCloudBadges(connected) {
+      const uBadge = document.getElementById("cloud-badge");
+      const aBadge = document.getElementById("admin-cloud-status");
+      if (connected) {
+        uBadge.textContent = "Cloud Live";
+        uBadge.className = "px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700";
+        aBadge.textContent = "Cloud Synced";
+        aBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300";
+      } else {
+        uBadge.textContent = "Local";
+        uBadge.className = "px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700";
+        aBadge.textContent = "Local Mode";
+        aBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300";
+      }
+    }
+
+    function getUserBalances() {
+      const mySubs = state.submissions.filter(s => s.userId === CURRENT_USER_ID);
+      const myWds = state.withdrawals.filter(w => w.userId === CURRENT_USER_ID);
+
+      const earnedApproved = mySubs.filter(s => s.status === "approved").reduce((sum, s) => sum + (Number(s.coins) || 0), 0);
+      const pendingLocked = mySubs.filter(s => s.status === "pending").reduce((sum, s) => sum + (Number(s.coins) || 0), 0);
+      const withdrawnTotal = myWds.filter(w => w.status !== "rejected").reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+
+      return {
+        approved: Math.max(0, earnedApproved - withdrawnTotal),
+        pending: pendingLocked,
+        mySubs
+      };
+    }
+
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 max-w-[90vw] text-center pointer-events-none ";
+      if (type === "success") el.classList.add("bg-emerald-600", "text-white");
+      else if (type === "error") el.classList.add("bg-rose-600", "text-white");
+      else el.classList.add("bg-slate-900", "text-white");
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 3000);
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.add("hidden");
+    }
+
+    // ---------- 3. USER PORTAL ----------
+    function renderUserPortal() {
+      const balances = getUserBalances();
+      document.getElementById("user-approved-coins").textContent = balances.approved;
+      document.getElementById("user-pending-coins").textContent = `${balances.pending} Coins`;
+
+      const profileBound = Boolean(state.user.name && state.user.gmapProfile);
+      document.getElementById("profile-warning").classList.toggle("hidden", profileBound);
+      document.getElementById("header-profile-dot").className = `w-2 h-2 rounded-full ${profileBound ? "bg-emerald-500" : "bg-amber-500"}`;
+
+      const taskContainer = document.getElementById("user-tasks-view");
+      const activeRests = state.restaurants.filter(r => r.status === "active");
+
+      if (activeRests.length === 0) {
+        taskContainer.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">No active restaurant tasks available right now.</div>`;
+      } else {
+        taskContainer.innerHTML = activeRests.map(r => {
+          const approvedCount = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+          const alreadyDoneByMe = balances.mySubs.some(s => s.restId === r.id && s.status !== "rejected");
+          const isFull = approvedCount >= r.targetCount;
+          const pct = Math.min(100, Math.round((approvedCount / Math.max(1, r.targetCount)) * 100));
+
+          return `
+            <div class="glass-card rounded-3xl p-4 shadow-sm space-y-3">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">${escapeHtml(r.name)}</h3>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.location)}</p>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 font-extrabold text-xs border border-emerald-200">+${r.rewardCoins} Coins</span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-[10px] font-semibold text-slate-500">
+                  <span>Slots Filled</span>
+                  <span>${approvedCount} / ${r.targetCount}</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-indigo-600 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+
+              ${alreadyDoneByMe
+                ? `<button type="button" disabled class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-500 text-xs font-bold cursor-not-allowed">Submitted / Completed</button>`
+                : isFull
+                  ? `<button type="button" disabled class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed">Target Reached</button>`
+                  : `<button type="button" onclick="openTaskModal('${r.id}')" class="w-full py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold active:scale-95 transition">Start Task &amp; Copy Review</button>`
+              }
+            </div>
+          `;
+        }).join("");
+      }
+
+      const histContainer = document.getElementById("user-history-view");
+      if (balances.mySubs.length === 0) {
+        histContainer.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">You have not submitted any reviews yet.</div>`;
+      } else {
+        histContainer.innerHTML = [...balances.mySubs].reverse().map(s => {
+          const rest = state.restaurants.find(r => r.id === s.restId) || { name: s.restName || "Restaurant" };
+          const badge = s.status === "approved"
+            ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-bold">Approved (+${s.coins})</span>`
+            : s.status === "rejected"
+              ? `<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-bold">Rejected</span>`
+              : `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700 text-[10px] font-bold">48h Locked</span>`;
+          return `
+            <div class="glass-card rounded-2xl p-3.5 space-y-1.5">
+              <div class="flex justify-between items-center">
+                <h4 class="font-bold text-xs text-slate-900">${escapeHtml(rest.name)}</h4>
+                ${badge}
+              </div>
+              <p class="text-[10px] text-slate-500 truncate">Link: <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="text-indigo-600 underline">${escapeHtml(s.reviewUrl)}</a></p>
+              <p class="text-[10px] text-slate-400">Assigned ID #${s.assignedReviewId} &bull; ${new Date(s.createdAt).toLocaleString()}</p>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function switchUserTab(tab) {
+      const isTasks = tab === "tasks";
+      document.getElementById("user-tasks-view").classList.toggle("hidden", !isTasks);
+      document.getElementById("user-history-view").classList.toggle("hidden", isTasks);
+      document.getElementById("utab-tasks").className = isTasks
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition";
+      document.getElementById("utab-history").className = !isTasks
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition";
+    }
+
+    function openProfileModal() {
+      document.getElementById("prof-name").value = state.user.name || "";
+      document.getElementById("prof-gmap").value = state.user.gmapProfile || "";
+      document.getElementById("prof-upi").value = state.user.upiId || "";
+      document.getElementById("profile-modal").classList.remove("hidden");
+    }
+
+    function saveUserProfile() {
+      const name = document.getElementById("prof-name").value.trim();
+      const gmap = document.getElementById("prof-gmap").value.trim();
+      const upi = document.getElementById("prof-upi").value.trim();
+      if (!name || !gmap) return showToast("Please enter your name and Google Maps profile link.", "error");
+      const isValidMapUrl = /^(https?:\/\/)?(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps)/i.test(gmap);
+      if (!isValidMapUrl) {
+        return showToast("Enter a valid Google Maps URL (maps.app.goo.gl or google.com/maps).", "error");
+      }
+      state.user.name = name;
+      state.user.gmapProfile = gmap;
+      state.user.upiId = upi;
+      saveLocalState();
+      closeModal("profile-modal");
+      renderUserPortal();
+      showToast("Profile saved.", "success");
+    }
+
+    function openTaskModal(restId) {
+      if (!state.user.name || !state.user.gmapProfile) {
+        openProfileModal();
+        return showToast("Bind your Google Maps profile before starting a task.", "error");
+      }
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+
+      const reviewObj = getReviewById(rest.nextReviewId);
+      currentTaskContext = { restId: rest.id, reviewObj, startedAt: Date.now() };
+
+      document.getElementById("tm-name").textContent = rest.name;
+      document.getElementById("tm-loc").textContent = rest.location;
+      document.getElementById("tm-review-id").textContent = `ID #${reviewObj.id}`;
+      document.getElementById("tm-review-text").textContent = reviewObj.fullReview;
+      document.getElementById("tm-gmap-link").href = rest.gmapUrl;
+      document.getElementById("tm-share-url").value = "";
+      document.getElementById("task-modal").classList.remove("hidden");
+    }
+
+    function copyAssignedReview() {
+      if (!currentTaskContext) return;
+      const text = currentTaskContext.reviewObj.fullReview;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("Review copied to clipboard.", "success"))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Review copied to clipboard.", "success");
+      } catch (_) {
+        showToast("Select the text box above to copy manually.", "info");
+      }
+      document.body.removeChild(ta);
+    }
+
+    async function submitUserReview() {
+      if (!currentTaskContext) return;
+      const url = document.getElementById("tm-share-url").value.trim();
+      if (!url) return showToast("Please paste your live review share link.", "error");
+
+      const isValidGmap = /^(https?:\/\/)?(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps)/i.test(url);
+      if (!isValidGmap) return showToast("Only valid Google Maps review links are accepted.", "error");
+
+      const isDuplicate = state.submissions.some(s => s.reviewUrl.toLowerCase() === url.toLowerCase());
+      if (isDuplicate) return showToast("Duplicate link detected. This link has already been submitted.", "error");
+
+      const rest = state.restaurants.find(r => r.id === currentTaskContext.restId);
+      if (!rest) return;
+
+      const btn = document.getElementById("btn-submit-review");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      const subId = "sub_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const sub = {
+        id: subId,
+        userId: CURRENT_USER_ID,
+        restId: rest.id,
+        restName: rest.name,
+        reviewerName: state.user.name,
+        gmapProfile: state.user.gmapProfile,
+        upiId: state.user.upiId || "",
+        reviewUrl: url,
+        assignedReviewId: currentTaskContext.reviewObj.id,
+        verificationKey: currentTaskContext.reviewObj.verificationKey,
+        coins: rest.rewardCoins,
+        status: "pending",
+        startedAt: currentTaskContext.startedAt,
+        createdAt: Date.now()
+      };
+
+      const nextId = (rest.nextReviewId + 1) % 2000;
+
+      // Update local state first so submission never disappears on view switch
+      state.submissions.push(sub);
+      rest.nextReviewId = nextId;
+      saveLocalState();
+      renderUserPortal();
+
+      try {
+        if (isCloudConnected && db) {
+          await db.collection("submissions").doc(subId).set(sub);
+          await db.collection("restaurants").doc(rest.id).set({ nextReviewId: nextId }, { merge: true });
+        }
+        closeModal("task-modal");
+        showToast("Review submitted for verification.", "success");
+      } catch (e) {
+        closeModal("task-modal");
+        showToast("Saved locally; cloud sync pending: " + e.message, "info");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit for Verification";
+      }
+    }
+
+    function openWithdrawModal() {
+      const bal = getUserBalances().approved;
+      document.getElementById("wd-avail").textContent = `${bal} Coins`;
+      document.getElementById("wd-upi").value = state.user.upiId || "";
+      document.getElementById("wd-amount").value = "";
+      document.getElementById("withdraw-modal").classList.remove("hidden");
+    }
+
+    async function submitWithdrawal() {
+      const bal = getUserBalances().approved;
+      const amt = parseInt(document.getElementById("wd-amount").value, 10);
+      const upi = document.getElementById("wd-upi").value.trim();
+      if (!amt || amt < 50) return showToast("Minimum withdrawal is 50 coins.", "error");
+      if (amt > bal) return showToast("Insufficient approved coin balance.", "error");
+      if (!upi || !upi.includes("@")) return showToast("Please enter a valid UPI ID.", "error");
+
+      state.user.upiId = upi;
+      const wdId = "wd_" + Date.now();
+      const wdObj = {
+        id: wdId,
+        userId: CURRENT_USER_ID,
+        userName: state.user.name || "User",
+        upiId: upi,
+        amount: amt,
+        status: "pending",
+        createdAt: Date.now()
+      };
+
+      state.withdrawals.push(wdObj);
+      saveLocalState();
+      renderUserPortal();
+
+      try {
+        if (isCloudConnected && db) {
+          await db.collection("withdrawals").doc(wdId).set(wdObj);
+        }
+        closeModal("withdraw-modal");
+        showToast("Withdrawal request submitted.", "success");
+      } catch (e) {
+        closeModal("withdraw-modal");
+        showToast("Saved locally; cloud sync pending: " + e.message, "info");
+      }
+    }
+
+    // ---------- 4. ADMIN GATE & ROUTING ----------
+    function openAdminGate() {
+      document.getElementById("admin-pin-input").value = "";
+      document.getElementById("admin-pin-modal").classList.remove("hidden");
+      setTimeout(() => {
+        const inp = document.getElementById("admin-pin-input");
+        if (inp) inp.focus();
+      }, 100);
+    }
+
+    function verifyAdminPin() {
+      const entered = document.getElementById("admin-pin-input").value.trim();
+      if (entered !== state.settings.adminPin) {
+        return showToast("Incorrect Admin PIN.", "error");
+      }
+      closeModal("admin-pin-modal");
+      enterAdmin();
+    }
+
+    function enterAdmin() {
+      document.getElementById("user-portal").classList.add("hidden");
+      document.getElementById("admin-portal").classList.remove("hidden");
+      if (window.location.hash !== "#admin") {
+        window.location.hash = "admin";
+      }
+      renderAdminAll();
+    }
+
+    function exitAdmin() {
+      document.getElementById("admin-portal").classList.add("hidden");
+      document.getElementById("user-portal").classList.remove("hidden");
+      if (window.location.hash === "#admin") {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      renderUserPortal();
+    }
+
+    function switchAdminTab(tab) {
+      ["restaurants", "queue", "scout", "mailer", "payouts", "settings"].forEach(t => {
+        document.getElementById(`admin-tab-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`atab-${t}`).className = t === tab
+          ? "admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white"
+          : "admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300";
+      });
+      if (tab === "mailer") populateMailerDropdown();
+    }
+
+    function renderAdminAll() {
+      document.getElementById("stat-venues").textContent = state.restaurants.filter(r => r.status === "active").length;
+      document.getElementById("stat-pending").textContent = state.submissions.filter(s => s.status === "pending").length;
+      document.getElementById("stat-approved").textContent = state.submissions.filter(s => s.status === "approved").length;
+      const pendingPay = state.withdrawals.filter(w => w.status === "pending").reduce((acc, w) => acc + (Number(w.amount) || 0), 0);
+      document.getElementById("stat-payouts").textContent = `₹${pendingPay}`;
+
+      document.getElementById("set-firebase-json").value = state.settings.firebaseJson || "";
+      document.getElementById("set-gemini-key").value = state.settings.geminiKey || "";
+      document.getElementById("set-webhook-url").value = state.settings.webhookUrl || "";
+      document.getElementById("set-admin-pin").value = state.settings.adminPin || "1234";
+      document.getElementById("set-auto-dispatch").checked = Boolean(state.settings.autoDispatch);
+
+      renderAdminRestaurants();
+      renderAdminQueue();
+      renderAdminPayouts();
+      renderScoutResults();
+      populateMailerDropdown();
+    }
+
+    // ---------- 5. ADMIN RESTAURANTS CRUD ----------
+    function renderAdminRestaurants() {
+      const list = document.getElementById("admin-rest-list");
+      if (state.restaurants.length === 0) {
+        list.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-500">No restaurants added yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.restaurants.map(r => {
+        const approved = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+        const statusColor = r.status === "active" ? "bg-emerald-500/20 text-emerald-300" : r.status === "paused" ? "bg-amber-500/20 text-amber-300" : "bg-slate-700 text-slate-400";
+        return `
+          <div class="admin-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-white">${escapeHtml(r.name)}</h3>
+                <p class="text-[11px] text-slate-400">${escapeHtml(r.location)}</p>
+                <p class="text-[11px] text-indigo-300 mt-0.5">${escapeHtml(r.email || "No email")}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${statusColor}">${r.status}</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-300 bg-slate-900/70 px-3 py-2 rounded-xl">
+              <span>Progress: <strong>${approved}/${r.targetCount}</strong></span>
+              <span>Reward: <strong>${r.rewardCoins} Coins</strong></span>
+              <span>Next ID: <strong>#${r.nextReviewId}</strong></span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" onclick="openRestFormModal('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">Edit</button>
+              <button type="button" onclick="toggleRestStatus('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">${r.status === "active" ? "Pause" : "Activate"}</button>
+              <button type="button" onclick="archiveRest('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-900/50 hover:bg-amber-800 text-amber-200 text-[11px] font-semibold">Archive</button>
+              <button type="button" onclick="deleteRestPermanent('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/50 hover:bg-rose-800 text-rose-200 text-[11px] font-semibold">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openRestFormModal(restId = "") {
+      const rest = state.restaurants.find(r => r.id === restId);
+      document.getElementById("rf-title").textContent = rest ? "Edit Restaurant" : "Add New Restaurant";
+      document.getElementById("rf-id").value = rest ? rest.id : "";
+      document.getElementById("rf-name").value = rest ? rest.name : "";
+      document.getElementById("rf-loc").value = rest ? rest.location : "";
+      document.getElementById("rf-gmap").value = rest ? rest.gmapUrl : "";
+      document.getElementById("rf-email").value = rest ? rest.email : "";
+      document.getElementById("rf-coins").value = rest ? rest.rewardCoins : 15;
+      document.getElementById("rf-target").value = rest ? rest.targetCount : 20;
+      document.getElementById("rest-form-modal").classList.remove("hidden");
+    }
+
+    async function saveRestaurantForm() {
+      const id = document.getElementById("rf-id").value;
+      const name = document.getElementById("rf-name").value.trim();
+      const location = document.getElementById("rf-loc").value.trim();
+      const gmapUrl = document.getElementById("rf-gmap").value.trim();
+      const email = document.getElementById("rf-email").value.trim();
+      const rewardCoins = parseInt(document.getElementById("rf-coins").value, 10) || 10;
+      const targetCount = parseInt(document.getElementById("rf-target").value, 10) || 20;
+
+      if (!name || !gmapUrl) return showToast("Restaurant name and Google Maps URL are required.", "error");
+
+      try {
+        if (id) {
+          const updates = { name, location, gmapUrl, email, rewardCoins, targetCount };
+          const r = state.restaurants.find(x => x.id === id);
+          if (r) Object.assign(r, updates);
+          saveLocalState();
+          renderAdminAll();
+          if (isCloudConnected && db) {
+            await db.collection("restaurants").doc(id).set(updates, { merge: true });
+          }
+        } else {
+          const newId = "rest_" + Date.now();
+          const newRest = {
+            id: newId, name, location, gmapUrl, email, rewardCoins, targetCount,
+            nextReviewId: 0, status: "active", createdAt: Date.now()
+          };
+          state.restaurants.unshift(newRest);
+          saveLocalState();
+          renderAdminAll();
+          if (isCloudConnected && db) {
+            await db.collection("restaurants").doc(newId).set(newRest);
+          }
+        }
+        closeModal("rest-form-modal");
+        showToast("Restaurant saved.", "success");
+      } catch (e) {
+        showToast("Save error: " + e.message, "error");
+      }
+    }
+
+    async function toggleRestStatus(id) {
+      const r = state.restaurants.find(x => x.id === id);
+      if (!r) return;
+      const nextStatus = r.status === "active" ? "paused" : "active";
+      r.status = nextStatus;
+      saveLocalState();
+      renderAdminAll();
+      if (isCloudConnected && db) {
+        await db.collection("restaurants").doc(id).set({ status: nextStatus }, { merge: true });
+      }
+    }
+
+    async function archiveRest(id) {
+      const r = state.restaurants.find(x => x.id === id);
+      if (r) r.status = "archived";
+      saveLocalState();
+      renderAdminAll();
+      if (isCloudConnected && db) {
+        await db.collection("restaurants").doc(id).set({ status: "archived" }, { merge: true });
+      }
+      showToast("Restaurant archived; existing proofs are preserved.", "info");
+    }
+
+    async function deleteRestPermanent(id) {
+      if (!confirm("Permanently delete this restaurant and its submissions?")) return;
+      state.restaurants = state.restaurants.filter(x => x.id !== id);
+      state.submissions = state.submissions.filter(s => s.restId !== id);
+      saveLocalState();
+      renderAdminAll();
+      if (isCloudConnected && db) {
+        await db.collection("restaurants").doc(id).delete();
+      }
+      showToast("Restaurant deleted.", "info");
+    }
+
+    // ---------- 6. ADMIN VERIFICATION QUEUE ----------
+    function runQuickVerifier() {
+      const id = document.getElementById("qv-id").value;
+      const txt = document.getElementById("qv-text").value;
+      const resEl = document.getElementById("qv-result");
+      if (id === "" || !txt.trim()) return showToast("Enter both a Review ID and review text.", "error");
+      const ok = verifyReviewText(id, txt);
+      const { verificationKey } = getReviewById(id);
+      resEl.classList.remove("hidden");
+      if (ok) {
+        resEl.className = "text-xs font-bold text-emerald-400";
+        resEl.textContent = `MATCHED: Rare key found — "${verificationKey}"`;
+      } else {
+        resEl.className = "text-xs font-bold text-rose-400";
+        resEl.textContent = `MISMATCH: Expected rare key — "${verificationKey}"`;
+      }
+    }
+
+    function renderAdminQueue() {
+      const list = document.getElementById("admin-queue-list");
+      if (state.submissions.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No review submissions in queue.</div>`;
+        return;
+      }
+      list.innerHTML = [...state.submissions].reverse().map(s => {
+        const rest = state.restaurants.find(r => r.id === s.restId) || { name: s.restName || "Venue" };
+        return `
+          <div class="admin-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-white">${escapeHtml(rest.name)}</h4>
+                <p class="text-[11px] text-slate-400">User: <strong>${escapeHtml(s.reviewerName)}</strong> &bull; ID #${s.assignedReviewId} &bull; ${new Date(s.createdAt).toLocaleString()}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${s.status === "approved" ? "bg-emerald-500/20 text-emerald-300" : s.status === "rejected" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}">${s.status}</span>
+            </div>
+            <div class="text-[11px] bg-slate-900/80 p-2.5 rounded-xl space-y-1">
+              <p class="text-slate-300">Rare Key: <strong class="text-indigo-300">"${escapeHtml(s.verificationKey)}"</strong></p>
+              <p class="truncate">Live Review: <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="text-emerald-400 underline">${escapeHtml(s.reviewUrl)}</a></p>
+              <p class="truncate">Google Profile: <a href="${escapeHtml(s.gmapProfile)}" target="_blank" rel="noopener" class="text-slate-400 underline">${escapeHtml(s.gmapProfile)}</a></p>
+            </div>
+            ${s.status === "pending" ? `
+              <div class="flex gap-2">
+                <button type="button" onclick="decideSubmission('${s.id}', 'approved')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Approve (+${s.coins} Coins)</button>
+                <button type="button" onclick="decideSubmission('${s.id}', 'rejected')" class="flex-1 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-xs font-bold text-white">Reject</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function decideSubmission(subId, decision) {
+      const sub = state.submissions.find(s => s.id === subId);
+      if (!sub || sub.status !== "pending") return;
+
+      sub.status = decision;
+      saveLocalState();
+      renderAdminAll();
+
+      if (isCloudConnected && db) {
+        await db.collection("submissions").doc(subId).set({ status: decision }, { merge: true });
+      }
+      if (decision === "approved") {
+        checkAutoDispatchTarget(sub.restId);
+      }
+      showToast(`Submission marked as ${decision}.`, decision === "approved" ? "success" : "info");
+    }
+
+    // ---------- 7. AUTO-SCOUT AI ----------
+    async function runAutoScout() {
+      const region = document.getElementById("scout-region").value.trim();
+      const defaultCoins = parseInt(document.getElementById("scout-reward").value, 10) || 15;
+      const autoAdd = document.getElementById("scout-autoadd").checked;
+      const apiKey = state.settings.geminiKey;
+
+      if (!region) return showToast("Please enter a target city or country.", "error");
+      if (!apiKey) {
+        switchAdminTab("settings");
+        return showToast("Save your Gemini API Key under Cloud & API first.", "error");
+      }
+
+      const btn = document.getElementById("btn-run-scout");
+      btn.disabled = true;
+      btn.textContent = "Scouting Live...";
+
+      try {
+        const prompt = `Find 4 real upscale or mid-luxury restaurants in ${region} that currently have lower Google Maps ratings (between 2.5 and 4.3 stars). Return ONLY a raw JSON array (no markdown fences) with objects containing: name, location, rating, gmapUrl (Google Maps search URL), email (public business email or empty string).`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+        const jsonMatch = rawText.match(/\[[\s\S]*\]/);
+        if (!jsonMatch) throw new Error("Unable to parse structured leads.");
+        const leads = JSON.parse(jsonMatch[0]);
+
+        state.scoutedLeads = leads.map((l, idx) => ({
+          id: "lead_" + Date.now() + "_" + idx,
+          name: l.name || "Unknown Venue",
+          location: l.location || region,
+          rating: l.rating || "3.8",
+          gmapUrl: l.gmapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.name + " " + region)}`,
+          email: l.email || "",
+          rewardCoins: defaultCoins
+        }));
+
+        if (autoAdd) {
+          for (const l of [...state.scoutedLeads]) {
+            await publishScoutLead(l.id, true);
+          }
+          showToast(`${leads.length} restaurants auto-published.`, "success");
+        } else {
+          showToast(`${leads.length} restaurant leads found.`, "success");
+        }
+        saveLocalState();
+        renderAdminAll();
+      } catch (err) {
+        showToast("Scout error: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Auto-Scout";
+      }
+    }
+
+    function renderScoutResults() {
+      const container = document.getElementById("scout-results");
+      if (!state.scoutedLeads || state.scoutedLeads.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">Run Auto-Scout to discover restaurant leads here.</div>`;
+        return;
+      }
+      container.innerHTML = state.scoutedLeads.map(l => `
+        <div class="admin-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h4 class="font-bold text-sm text-white">${escapeHtml(l.name)}</h4>
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">★ ${escapeHtml(String(l.rating))}</span>
+            </div>
+            <p class="text-[11px] text-slate-400">${escapeHtml(l.location)} &bull; ${escapeHtml(l.email || "Email not listed")}</p>
+          </div>
+          <button type="button" onclick="publishScoutLead('${l.id}')" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">1-Click Publish</button>
+        </div>
+      `).join("");
+    }
+
+    async function publishScoutLead(leadId, silent = false) {
+      const lead = state.scoutedLeads.find(l => l.id === leadId);
+      if (!lead) return;
+      const newId = "rest_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+      const newRest = {
+        id: newId,
+        name: lead.name,
+        location: lead.location,
+        gmapUrl: lead.gmapUrl,
+        email: lead.email,
+        rewardCoins: lead.rewardCoins || 15,
+        targetCount: 20,
+        nextReviewId: 0,
+        status: "active",
+        createdAt: Date.now()
+      };
+      state.restaurants.unshift(newRest);
+      state.scoutedLeads = state.scoutedLeads.filter(l => l.id !== leadId);
+      saveLocalState();
+      if (isCloudConnected && db) {
+        await db.collection("restaurants").doc(newId).set(newRest);
+      }
+      if (!silent) {
+        renderAdminAll();
+        showToast(`${lead.name} is now live on the User Portal.`, "success");
+      }
+    }
+
+    // ---------- 8. PROOF BUNDLER & AUTO-MAILER ----------
+    function populateMailerDropdown() {
+      const sel = document.getElementById("mailer-rest-select");
+      const currentVal = sel.value;
+      sel.innerHTML = `<option value="">-- Select Restaurant --</option>` +
+        state.restaurants.map(r => {
+          const cnt = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+          return `<option value="${r.id}">${escapeHtml(r.name)} (${cnt} Approved)</option>`;
+        }).join("");
+      if (currentVal) sel.value = currentVal;
+    }
+
+    function loadProofBundle() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      const ws = document.getElementById("mailer-workspace");
+      if (!restId) return ws.classList.add("hidden");
+
+      const rest = state.restaurants.find(r => r.id === restId);
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+
+      ws.classList.remove("hidden");
+      document.getElementById("proof-rest-title").textContent = rest.name;
+      document.getElementById("proof-rest-email").textContent = rest.email || "No business email set";
+      document.getElementById("proof-count-badge").textContent = `${approved.length} Verified Live Reviews`;
+
+      document.getElementById("proof-links-list").innerHTML = approved.length === 0
+        ? `<p class="text-slate-400">No approved reviews for this venue yet.</p>`
+        : approved.map((s, i) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-900/70 px-3 py-2 rounded-xl">
+              <span class="truncate">${i + 1}. <strong>${escapeHtml(s.reviewerName)}</strong> (ID #${s.assignedReviewId})</span>
+              <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="shrink-0 text-indigo-400 underline font-semibold">Live Link &rarr;</a>
+            </div>
+          `).join("");
+
+      const linksText = approved.map((s, i) => `${i + 1}. ${s.reviewerName}: ${s.reviewUrl}`).join("\n");
+      document.getElementById("mail-subject").value = `${approved.length} Verified Customer Reviews Delivered for ${rest.name}`;
+      document.getElementById("mail-body").value =
+`Hello ${rest.name} Team,
+
+We have coordinated ${approved.length} verified, live Google Maps reviews for ${rest.name} to strengthen your online dining reputation.
+
+Direct live proof links:
+${linksText || "(No approved links yet)"}
+
+Please let us know if you would like to continue expanding your verified review footprint.
+
+Best regards,
+ReviewPal Partner Desk`;
+    }
+
+    async function draftEmailWithAI() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      if (!restId) return showToast("Select a restaurant first.", "error");
+      if (!state.settings.geminiKey) return showToast("Enter your Gemini API Key under Cloud & API.", "error");
+
+      const rest = state.restaurants.find(r => r.id === restId);
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      const linksList = approved.map((s, i) => `${i + 1}. ${s.reviewerName} - ${s.reviewUrl}`).join("\n");
+
+      const btn = document.getElementById("btn-draft-ai");
+      btn.disabled = true;
+      btn.textContent = "Drafting...";
+
+      try {
+        const prompt = `Write a concise, persuasive B2B outreach email to the management of "${rest.name}" (${rest.location}) presenting ${approved.length} live verified Google Maps review links as proof of reputation uplift. Include these exact links:\n${linksList || "No links yet"}\nReturn ONLY JSON: {"subject": "...", "body": "..."}`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.settings.geminiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const match = txt.match(/\{[\s\S]*\}/);
+        if (!match) throw new Error("Failed to parse AI draft.");
+        const parsed = JSON.parse(match[0]);
+        document.getElementById("mail-subject").value = parsed.subject || "";
+        document.getElementById("mail-body").value = parsed.body || "";
+        showToast("AI email draft generated.", "success");
+      } catch (e) {
+        showToast("AI draft error: " + e.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "AI Draft Email";
+      }
+    }
+
+    async function dispatchViaWebhook(customPayload = null) {
+      if (!state.settings.webhookUrl) {
+        return showToast("Configure an Email Webhook URL under Cloud & API first.", "error");
+      }
+      const restId = document.getElementById("mailer-rest-select").value;
+      const rest = state.restaurants.find(r => r.id === restId);
+      const payload = customPayload || {
+        to: rest?.email || "",
+        restaurant: rest?.name || "",
+        subject: document.getElementById("mail-subject").value,
+        body: document.getElementById("mail-body").value,
+        sentAt: new Date().toISOString()
+      };
+      try {
+        await fetch(state.settings.webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        showToast("Dispatched to webhook.", "success");
+      } catch (e) {
+        showToast("Webhook error: " + e.message, "error");
+      }
+    }
+
+    function checkAutoDispatchTarget(restId) {
+      if (!state.settings.autoDispatch || !state.settings.webhookUrl) return;
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      if (approved.length === rest.targetCount) {
+        const linksText = approved.map((s, i) => `${i + 1}. ${s.reviewerName}: ${s.reviewUrl}`).join("\n");
+        dispatchViaWebhook({
+          to: rest.email,
+          restaurant: rest.name,
+          subject: `Target Complete: ${approved.length} Verified Reviews for ${rest.name}`,
+          body: `Hello ${rest.name},\n\nAll ${approved.length} verified reviews are now live:\n${linksText}`,
+          autoDispatched: true
+        });
+      }
+    }
+
+    function openMailto() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      const rest = state.restaurants.find(r => r.id === restId);
+      const to = encodeURIComponent(rest?.email || "");
+      const sub = encodeURIComponent(document.getElementById("mail-subject").value);
+      const body = encodeURIComponent(document.getElementById("mail-body").value);
+      window.location.href = `mailto:${to}?subject=${sub}&body=${body}`;
+    }
+
+    function copyEmailDraft() {
+      const full = `Subject: ${document.getElementById("mail-subject").value}\n\n${document.getElementById("mail-body").value}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(full).then(() => showToast("Email draft copied.", "success"));
+      } else {
+        fallbackCopy(full);
+      }
+    }
+
+    // ---------- 9. PAYOUTS & SETTINGS ----------
+    function renderAdminPayouts() {
+      const list = document.getElementById("admin-payouts-list");
+      if (state.withdrawals.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No withdrawal requests yet.</div>`;
+        return;
+      }
+      list.innerHTML = [...state.withdrawals].reverse().map(w => `
+        <div class="admin-card rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="font-bold text-sm text-white">₹${w.amount} &rarr; ${escapeHtml(w.upiId)}</h4>
+            <p class="text-[11px] text-slate-400">${escapeHtml(w.userName)} &bull; ${new Date(w.createdAt).toLocaleString()}</p>
+          </div>
+          ${w.status === "paid"
+            ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">Paid</span>`
+            : `<button type="button" onclick="markPayoutPaid('${w.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Mark Paid</button>`
+          }
+        </div>
+      `).join("");
+    }
+
+    async function markPayoutPaid(wdId) {
+      const w = state.withdrawals.find(x => x.id === wdId);
+      if (w) w.status = "paid";
+      saveLocalState();
+      renderAdminAll();
+      if (isCloudConnected && db) {
+        await db.collection("withdrawals").doc(wdId).set({ status: "paid" }, { merge: true });
+      }
+      showToast("Payout marked as paid.", "success");
+    }
+
+    function saveAdminSettings() {
+      state.settings.firebaseJson = document.getElementById("set-firebase-json").value.trim();
+      state.settings.geminiKey = document.getElementById("set-gemini-key").value.trim();
+      state.settings.webhookUrl = document.getElementById("set-webhook-url").value.trim();
+      state.settings.adminPin = document.getElementById("set-admin-pin").value.trim() || "1234";
+      state.settings.autoDispatch = document.getElementById("set-auto-dispatch").checked;
+      saveLocalState();
+      initCloudDatabase();
+      showToast("Settings saved.", "success");
+    }
+
+    async function seedCloudDefaults() {
+      if (!isCloudConnected || !db) {
+        return showToast("Connect Firebase Cloud first before pushing sample venues.", "error");
+      }
+      for (const r of DEFAULT_STATE.restaurants) {
+        await db.collection("restaurants").doc(r.id).set(r, { merge: true });
+      }
+      showToast("Sample restaurants synced to Firestore.", "success");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // ---------- 10. INIT ----------
+    function handleHashRouting() {
+      if (window.location.hash === "#admin") {
+        if (document.getElementById("admin-portal").classList.contains("hidden")) {
+          openAdminGate();
+        }
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initCloudDatabase();
+      renderUserPortal();
+      handleHashRouting();
+    });
+
+    window.addEventListener("hashchange", handleHashRouting);
+  </script>
+</body>
+</html>
