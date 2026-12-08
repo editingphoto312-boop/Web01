@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Juy — Instant Verified Review Rewards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Netlify Identity Widget (Direct Continue with Google + Netlify Backend Auth) -->
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <!-- Firebase Compat SDK (Multi-Device Realtime Server Sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <!-- jsPDF for Direct Proof Links PDF Download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+    }
+    .admin-card {
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(71, 85, 105, 0.65);
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-proof-area, #print-proof-area * { visibility: visible; }
+      #print-proof-area { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; color: #000 !important; padding: 24px; }
+    }
+  </style>
+  <meta name="theme-color" content="#000000">
+  <style id="obsidian-lime-theme">
+    /* ===== OBSIDIAN & LIME — UI layer ===== */
+    :root{
+      --lime:#ccff00; --emerald:#10b981; --obsidian:#0c0c0c; --ink:#ebebeb;
+      --glass:rgba(255,255,255,.03); --glass-line:rgba(255,255,255,.1);
+      --ease:cubic-bezier(.4,0,.2,1);
+      --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.15'/%3E%3C/svg%3E");
+    }
+    html{color-scheme:dark}
+    html,body,*,button,input,textarea,select{font-family:'Space Grotesk',system-ui,sans-serif!important}
+    body,body.bg-slate-50{background:#000!important;color:var(--ink)!important}
+    ::selection{background:var(--lime);color:#000}
+    h1,h2,h3,h4{letter-spacing:-.04em}
+    h1{letter-spacing:-.06em}
+    .font-extrabold{font-weight:700!important}
+    .font-mono,.uppercase,.tracking-wider,.tracking-widest,[class*="text-[10px]"],[class*="text-[9px]"],#toast,code,pre{font-family:'JetBrains Mono',ui-monospace,monospace!important}
+    .uppercase{letter-spacing:.2em!important}
+
+    /* ===== Floating shells ===== */
+    #login-gate,#user-portal,#admin-portal{
+      position:relative;isolation:isolate;overflow:clip;width:calc(100% - 20px);max-width:1600px;margin:10px auto;
+      min-height:calc(100vh - 20px);border-radius:2.5rem;color:var(--ink);
+      background-color:var(--obsidian)!important;
+      background-image:radial-gradient(circle at 0% 100%,rgba(16,185,129,.14),transparent 45%),var(--noise)!important;
+      box-shadow:0 0 0 1px var(--glass-line),0 25px 50px -12px rgba(0,0,0,.9)!important}
+    #user-portal{max-width:28rem}
+    #login-gate::before,#user-portal::before,#admin-portal::before{
+      content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+      background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+      background-size:60px 60px;-webkit-mask-image:linear-gradient(#000 25%,transparent 90%);mask-image:linear-gradient(#000 25%,transparent 90%)}
+    #login-gate::after,#user-portal::after,#admin-portal::after{
+      content:"";position:absolute;top:-160px;right:-160px;width:380px;height:380px;border-radius:50%;z-index:-1;pointer-events:none;
+      background:radial-gradient(circle,rgba(204,255,0,.4),transparent 70%);filter:blur(120px)}
+
+    /* ===== Glass ===== */
+    .glass-card,.admin-card{background:var(--glass)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;border:1px solid var(--glass-line)!important;transition:border-color .3s var(--ease)}
+    .glass-card:hover,.admin-card:hover{border-color:rgba(204,255,0,.4)!important}
+    .rounded-3xl{border-radius:2.5rem!important}
+    .rounded-2xl{border-radius:1.5rem!important}
+    #user-portal>header,#admin-portal>header{background:rgba(12,12,12,.7)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;border-bottom:1px solid var(--glass-line)!important}
+    [id$="-modal"]>div{background:rgba(12,12,12,.92)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--glass-line)!important;border-radius:2.5rem!important;box-shadow:0 30px 80px rgba(0,0,0,.7)!important;color:var(--ink)}
+    .bg-slate-900\/60,.bg-slate-950\/80{background-color:rgba(0,0,0,.72)!important}
+    .bg-slate-900\/95,.bg-white\/90{background-color:rgba(12,12,12,.7)!important}
+
+    /* ===== Colour remap ===== */
+    .text-slate-900,.text-slate-800,.text-slate-700,.text-slate-200,.text-slate-100{color:var(--ink)!important}
+    .text-slate-600,.text-slate-500,.text-slate-300{color:rgba(235,235,235,.6)!important}
+    .text-slate-400{color:rgba(235,235,235,.45)!important}
+    .hover\:text-slate-700:hover,.hover\:text-slate-600:hover{color:var(--ink)!important}
+    .hover\:text-rose-600:hover{color:#fb7185!important}
+    .text-indigo-600,.text-indigo-700,.text-indigo-400,.text-indigo-300,.text-indigo-200,.text-indigo-100,.text-indigo-950{color:var(--lime)!important}
+    .text-emerald-700,.text-emerald-600{color:#34d399!important}
+    .text-amber-900,.text-amber-800,.text-amber-700,.text-amber-600{color:#fbbf24!important}
+    .text-rose-700{color:#fb7185!important}
+
+    .bg-white,.bg-slate-50{background-color:rgba(255,255,255,.04)!important}
+    .bg-slate-100,.bg-slate-200,.bg-slate-200\/70,.bg-slate-800,.bg-slate-700{background-color:rgba(255,255,255,.06)!important}
+    .bg-slate-900{background-color:rgba(255,255,255,.06)!important}
+    .bg-slate-900\/70,.bg-slate-900\/80{background-color:rgba(0,0,0,.35)!important}
+    .hover\:bg-slate-800:hover,.hover\:bg-slate-700:hover,.hover\:bg-slate-600:hover,.hover\:bg-slate-200:hover,.hover\:bg-indigo-50:hover{background-color:rgba(255,255,255,.12)!important}
+    .hover\:bg-rose-100:hover{background-color:rgba(244,63,94,.18)!important}
+    .bg-indigo-50,.bg-indigo-50\/70,.bg-indigo-100{background-color:rgba(204,255,0,.08)!important}
+    .bg-emerald-50,.bg-emerald-100{background-color:rgba(16,185,129,.14)!important}
+    .bg-amber-50,.bg-amber-100{background-color:rgba(245,158,11,.14)!important}
+    .bg-rose-100{background-color:rgba(244,63,94,.14)!important}
+    .border-slate-100,.border-slate-200,.border-slate-200\/80,.border-slate-300,.border-indigo-100{border-color:var(--glass-line)!important}
+    .border-slate-800,.border-slate-700,.border-slate-600{border-color:rgba(255,255,255,.12)!important}
+    .border-emerald-200{border-color:rgba(16,185,129,.35)!important}
+    .border-amber-200{border-color:rgba(245,158,11,.35)!important}
+
+    /* ===== Lime accents ===== */
+    .bg-indigo-600,.bg-indigo-500{background-color:var(--lime)!important;color:#000!important}
+    .bg-indigo-600 .text-white,.bg-indigo-500 .text-white{color:#000!important}
+    .bg-violet-600{background-color:var(--emerald)!important;color:#000!important}
+    .hover\:bg-indigo-500:hover,.hover\:bg-indigo-700:hover{background-color:#d9ff3d!important}
+    .hover\:bg-violet-500:hover{background-color:#34d399!important}
+    div.bg-indigo-600.font-extrabold,div.bg-indigo-500.font-extrabold{border-radius:.75rem!important;box-shadow:0 0 24px rgba(204,255,0,.35)!important}
+    .focus\:border-indigo-600:focus,.focus\:border-indigo-500:focus{border-color:var(--lime)!important}
+
+    /* Neon pulse buttons */
+    button.bg-indigo-600,button.bg-indigo-500,button.bg-slate-900{
+      background-color:var(--lime)!important;color:#000!important;font-weight:700;border-radius:9999px!important;
+      box-shadow:0 0 30px rgba(204,255,0,.3)!important;transition:scale .25s var(--ease),box-shadow .25s var(--ease),background-color .25s var(--ease)}
+    button.bg-indigo-600:hover,button.bg-indigo-500:hover,button.bg-slate-900:hover{scale:1.05;background-color:#d9ff3d!important}
+    .admin-tab{border-radius:9999px!important;border:1px solid var(--glass-line);font-family:'JetBrains Mono',monospace!important;letter-spacing:.04em}
+    .admin-tab.bg-indigo-600{box-shadow:none!important}
+
+    /* User tab switcher = pill nav */
+    .bg-slate-200\/70{border-radius:9999px!important;border:1px solid var(--glass-line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+    #utab-tasks,#utab-history{border-radius:9999px!important}
+    #utab-tasks.bg-white,#utab-history.bg-white{background-color:var(--lime)!important;color:#000!important;box-shadow:0 0 24px rgba(204,255,0,.3)}
+
+    /* Wallet = accent card */
+    .from-indigo-600{background-color:var(--lime)!important;background-image:var(--noise)!important;color:#000!important;
+      box-shadow:0 0 60px rgba(204,255,0,.2)!important;animation:obfloat 6s ease-in-out infinite}
+    .from-indigo-600 *{color:#000!important}
+    .from-indigo-600 .border-white\/15{border-color:rgba(0,0,0,.18)!important}
+    .from-indigo-600 [class*="bg-emerald"]{background-color:#000!important}
+    .from-indigo-600 button.bg-white{background-color:#000!important;color:var(--lime)!important;border-radius:9999px!important;box-shadow:none!important;transition:scale .25s var(--ease)}
+    .from-indigo-600 button.bg-white:hover{scale:1.05;background-color:#000!important}
+    #user-approved-coins{font-size:3.6rem!important;line-height:.9;letter-spacing:-.06em}
+
+    /* ===== Inputs ===== */
+    input:not([type=checkbox]):not([type=radio]),textarea,select{background-color:rgba(255,255,255,.04)!important;border:1px solid rgba(255,255,255,.12)!important;color:var(--ink)!important;border-radius:1rem!important;transition:border-color .25s var(--ease),box-shadow .25s var(--ease)}
+    input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus{outline:none!important;border-color:rgba(204,255,0,.6)!important;box-shadow:0 0 0 3px rgba(204,255,0,.12)!important}
+    ::placeholder{color:rgba(235,235,235,.3)!important}
+    option{background:var(--obsidian);color:var(--ink)}
+    input[type=checkbox],input[type=radio]{accent-color:var(--lime)}
+    ::-webkit-scrollbar{width:8px;height:8px}
+    ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:9px}
+    .hide-scrollbar::-webkit-scrollbar{display:none}
+
+    /* ===== Login hero ===== */
+    #login-gate h1{font-size:2.6rem;line-height:.9;letter-spacing:-.06em;font-style:italic;background:linear-gradient(90deg,var(--lime),#fff);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+    #login-gate .glass-card::before{content:"● SYS.ONLINE // REVIEW.AI";display:block;font:500 10px 'JetBrains Mono',monospace;letter-spacing:.2em;color:var(--lime)}
+
+    /* ===== System status tags ===== */
+    #cloud-badge,#admin-cloud-status{font-family:'JetBrains Mono',monospace!important;text-transform:uppercase;letter-spacing:.12em;font-size:9px!important;display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--glass-line)}
+    #cloud-badge::before,#admin-cloud-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:obpulse 2s infinite}
+    #header-profile-dot{animation:obpulse 2s infinite}
+
+    /* ===== Footer watermark ===== */
+    #user-portal>footer{position:relative;overflow:hidden;padding-bottom:3.5rem}
+    #user-portal>footer::before{content:"JUY";position:absolute;left:50%;bottom:-1rem;transform:translateX(-50%);font-size:9rem;line-height:1;font-weight:700;letter-spacing:-.06em;color:rgba(255,255,255,.05);white-space:nowrap;pointer-events:none}
+    #user-portal>footer>*{position:relative;z-index:1}
+
+    /* Toast */
+    #toast{border:1px solid var(--glass-line);border-radius:9999px!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+
+    @keyframes obfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+    @keyframes obpulse{0%,100%{opacity:1}50%{opacity:.3}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    @media print{
+      body,#user-portal,#admin-portal{background:#fff!important}
+      #print-proof-area,#print-proof-area *{color:#000!important;background:transparent!important;border-color:#ccc!important}
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- HIDDEN NETLIFY FORMS (Automatic Netlify Backend Storage) -->
+  <form name="review-submissions" netlify netlify-honeypot="bot-field" hidden>
+    <input type="text" name="submissionId" />
+    <input type="text" name="userEmail" />
+    <input type="text" name="reviewerName" />
+    <input type="text" name="restaurantName" />
+    <input type="text" name="reviewUrl" />
+    <input type="text" name="assignedReviewId" />
+    <input type="text" name="verificationMethod" />
+    <input type="text" name="coinsAwarded" />
+    <input type="text" name="status" />
+  </form>
+
+  <form name="upi-payouts" netlify netlify-honeypot="bot-field" hidden>
+    <input type="text" name="withdrawalId" />
+    <input type="text" name="userEmail" />
+    <input type="text" name="userName" />
+    <input type="text" name="upiId" />
+    <input type="text" name="amountCoins" />
+    <input type="text" name="status" />
+  </form>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 max-w-[90vw] text-center pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- 0. GOOGLE LOGIN GATE (NETLIFY IDENTITY)                   -->
+  <!-- ========================================================= -->
+  <div id="login-gate" class="hidden min-h-screen flex flex-col items-center justify-center p-5 bg-gradient-to-b from-indigo-50 via-white to-slate-50">
+    <div class="w-full max-w-sm glass-card rounded-3xl p-6 shadow-xl space-y-5 text-center">
+      <div class="w-14 h-14 mx-auto rounded-3xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-2xl shadow-md shadow-indigo-200">J</div>
+      <div class="space-y-1">
+        <h1 class="font-extrabold text-xl text-slate-900">Welcome to Juy</h1>
+        <p class="text-xs text-slate-500 leading-relaxed">Sign in with Google to start completing verified Google Maps review tasks and earn instant UPI rewards.</p>
+      </div>
+
+      <button type="button" onclick="loginWithGoogle()" class="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-3 shadow-md active:scale-95 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+          <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.8-.4-2.8s.1-2 .4-2.8L1.6 6.4C.6 8.1 0 10 0 12s.6 3.9 1.6 5.6l3.7-2.8z"/>
+          <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.4 7.4 23 12 23z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <div class="pt-1 space-y-2">
+        <p class="text-[11px] text-slate-400">Powered by Netlify Identity &bull; Live Cloud Sync</p>
+        <button type="button" id="btn-local-demo-login" onclick="enterLocalDemoMode()" class="hidden text-[11px] text-indigo-600 font-semibold underline">
+          Continue in Local Preview Mode
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. USER PORTAL (OBSIDIAN & LIME, MOBILE-FIRST)            -->
+  <!-- ========================================================= -->
+  <div id="user-portal" class="hidden min-h-screen flex flex-col max-w-md mx-auto bg-gradient-to-b from-indigo-50/70 via-slate-50 to-white shadow-sm">
+    
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">J</div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-base leading-tight text-slate-900">Juy</h1>
+            <span id="cloud-badge" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700">Connecting...</span>
+          </div>
+          <p id="header-user-email" class="text-[10px] text-slate-500 font-medium truncate max-w-[140px]">Instant Rewards</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="openProfileModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+          <span id="header-profile-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>Profile</span>
+        </button>
+        <button type="button" onclick="logoutGoogle()" title="Sign Out" class="p-2 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 px-4 py-4 space-y-5">
+
+      <!-- Wallet Card -->
+      <section class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white p-5 shadow-lg shadow-indigo-200">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs text-indigo-100 font-medium uppercase tracking-wider">Instant Balance</p>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="user-approved-coins" class="text-3xl font-extrabold">0</span>
+              <span class="text-sm font-semibold text-indigo-200">Coins</span>
+            </div>
+            <p class="text-[11px] text-indigo-200 mt-0.5">1 Coin = ₹1 &bull; Min Withdraw: 50 Coins</p>
+          </div>
+          <button type="button" onclick="openWithdrawModal()" class="px-3.5 py-2 rounded-2xl bg-white text-indigo-700 font-bold text-xs shadow hover:bg-indigo-50 active:scale-95 transition">
+            Withdraw UPI
+          </button>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-white/15 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5 text-indigo-100">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-300"></span>
+            <span>Auto-Verify:</span>
+            <strong id="user-auto-badge" class="text-white">Instant Reward</strong>
+          </div>
+          <button type="button" onclick="switchUserTab('history')" class="underline text-indigo-100 hover:text-white font-medium">My History</button>
+        </div>
+      </section>
+
+      <!-- Profile Binding Warning -->
+      <div id="profile-warning" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-3">
+        <div class="text-amber-600 text-lg leading-none">⚠️</div>
+        <div class="flex-1">
+          <p class="text-xs font-bold text-amber-900">Complete Your UPI &amp; Maps Profile</p>
+          <p class="text-[11px] text-amber-800 mt-0.5">Add your Google Maps contributor profile link &amp; UPI ID to claim instant rewards.</p>
+          <button type="button" onclick="openProfileModal()" class="mt-2 px-3 py-1 rounded-xl bg-amber-600 text-white text-[11px] font-bold">Setup Now</button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex bg-slate-200/70 p-1 rounded-2xl">
+        <button type="button" id="utab-tasks" onclick="switchUserTab('tasks')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition">Active Tasks</button>
+        <button type="button" id="utab-history" onclick="switchUserTab('history')" class="flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition">My Rewards</button>
+      </div>
+
+      <!-- Active Tasks -->
+      <section id="user-tasks-view" class="space-y-3.5"></section>
+
+      <!-- User History -->
+      <section id="user-history-view" class="hidden space-y-3"></section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-4 py-5 border-t border-slate-200/80 text-center space-y-2">
+      <p class="text-[11px] text-slate-400">&copy; 2026 Juy &bull; Cloud Synced Instant Rewards</p>
+      <div id="dnsexit-slot" class="text-[10px] text-slate-400"></div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. ADMIN PIN GATE                                         -->
+  <!-- ========================================================= -->
+  <div id="admin-pin-modal" onclick="if(event.target===this) closeModal('admin-pin-modal')" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-3xl bg-slate-900 border border-slate-700 p-6 text-white shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="font-bold text-base">Admin Command Center</h2>
+        <button type="button" onclick="closeModal('admin-pin-modal')" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Enter your Admin PIN to continue (Default: <code class="text-indigo-400">1234</code>).</p>
+      <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') verifyAdminPin()" class="w-full px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-center text-lg tracking-widest focus:outline-none focus:border-indigo-500" />
+      <button type="button" onclick="verifyAdminPin()" class="mt-4 w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm transition">Unlock Admin</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. ADMIN COMMAND CENTER (MULTI-DEVICE CLOUD SYNC)         -->
+  <!-- ========================================================= -->
+  <div id="admin-portal" class="hidden min-h-screen bg-slate-950 text-slate-100 pb-10">
+    <!-- Admin Header -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-indigo-500 text-white flex items-center justify-center font-extrabold">A</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-extrabold text-sm sm:text-base text-white">Juy Admin AI</h1>
+              <span id="admin-cloud-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Connecting...</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Real-Time Cloud Server &amp; Proof PDF Engine</p>
+          </div>
+        </div>
+        <button type="button" onclick="exitAdmin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+          &larr; User Portal
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto px-4 py-4 space-y-5">
+      <!-- Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Active Venues</p>
+          <p id="stat-venues" class="text-2xl font-extrabold text-white mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Auto-Verified</p>
+          <p id="stat-approved" class="text-2xl font-extrabold text-emerald-400 mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Flagged / Pending</p>
+          <p id="stat-pending" class="text-2xl font-extrabold text-amber-400 mt-0.5">0</p>
+        </div>
+        <div class="admin-card rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-400">Pending Payouts</p>
+          <p id="stat-payouts" class="text-2xl font-extrabold text-indigo-400 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button type="button" onclick="switchAdminTab('restaurants')" id="atab-restaurants" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">Restaurants</button>
+        <button type="button" onclick="switchAdminTab('queue')" id="atab-queue" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Auto-Verify Log</button>
+        <button type="button" onclick="switchAdminTab('scout')" id="atab-scout" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Auto-Scout AI</button>
+        <button type="button" onclick="switchAdminTab('mailer')" id="atab-mailer" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Proof &amp; Mailer</button>
+        <button type="button" onclick="switchAdminTab('payouts')" id="atab-payouts" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">UPI Payouts</button>
+        <button type="button" onclick="switchAdminTab('settings')" id="atab-settings" class="admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">Settings &amp; Cloud</button>
+      </div>
+
+      <!-- TAB 1: RESTAURANTS -->
+      <section id="admin-tab-restaurants" class="space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="font-bold text-sm text-slate-200">Manage Restaurants &amp; Review Limits</h2>
+            <p class="text-[11px] text-slate-400">Venues automatically hide from the user home screen when their Review Limit is reached.</p>
+          </div>
+          <button type="button" onclick="openRestFormModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">+ Add Restaurant</button>
+        </div>
+        <div id="admin-rest-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </section>
+
+      <!-- TAB 2: AUTO-VERIFY LOG & OVERRIDE -->
+      <section id="admin-tab-queue" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-xs text-emerald-300 uppercase tracking-wider">Instant Auto-Verify Engine</h3>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Active</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Reviews sync live across all devices via Firestore Cloud. Once a restaurant hits its Review Limit, it automatically hides from users.</p>
+        </div>
+
+        <h2 class="font-bold text-sm text-slate-200">All Submissions Log</h2>
+        <div id="admin-queue-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: AUTO-SCOUT AI -->
+      <section id="admin-tab-scout" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 class="font-bold text-sm text-white">Auto-Scout Agent (Gemini + Google Search)</h2>
+            <p class="text-[11px] text-slate-400">Discover upscale or mid-luxury restaurants with lower Google Maps ratings (2.5–4.3 stars) and extract contact details.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="scout-region" type="text" placeholder="City / Country (e.g. Dubai, London, Delhi)" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input id="scout-reward" type="number" value="15" min="1" placeholder="Default Coins" class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="scout-autoadd" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-indigo-600" />
+              <span>Auto-Publish directly to Cloud Server</span>
+            </label>
+            <button type="button" id="btn-run-scout" onclick="runAutoScout()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+              Run Auto-Scout
+            </button>
+          </div>
+        </div>
+        <div id="scout-results" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 4: PROOF BUNDLER & AUTO-MAILER -->
+      <section id="admin-tab-mailer" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-bold text-sm text-white">Proof Bundler &amp; Direct PDF Downloader</h2>
+          <p class="text-[11px] text-slate-400">Select any restaurant to view all verified live Google Maps review links and directly download a clickable Proof Links PDF.</p>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <select id="mailer-rest-select" onchange="loadProofBundle()" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"></select>
+            <button type="button" onclick="downloadProofPdf()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Download Proof PDF</button>
+            <button type="button" id="btn-draft-ai" onclick="draftEmailWithAI()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white">AI Draft Email</button>
+          </div>
+        </div>
+
+        <div id="mailer-workspace" class="hidden space-y-4">
+          <div id="print-proof-area" class="admin-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-start border-b border-slate-700 pb-3">
+              <div>
+                <h3 id="proof-rest-title" class="font-bold text-base text-white"></h3>
+                <p id="proof-rest-email" class="text-xs text-indigo-300"></p>
+              </div>
+              <span id="proof-count-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"></span>
+            </div>
+            <div id="proof-links-list" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div class="admin-card rounded-2xl p-4 space-y-3">
+            <label class="block text-xs font-bold text-slate-300">Email Subject</label>
+            <input id="mail-subject" type="text" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <label class="block text-xs font-bold text-slate-300">Email Body</label>
+            <textarea id="mail-body" rows="8" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white leading-relaxed"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="dispatchViaWebhook()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Send via Webhook</button>
+              <button type="button" onclick="openMailto()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Open Mail App</button>
+              <button type="button" onclick="copyEmailDraft()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Copy Email</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: UPI PAYOUTS -->
+      <section id="admin-tab-payouts" class="hidden space-y-3">
+        <h2 class="font-bold text-sm text-slate-200">User Withdrawal Requests</h2>
+        <div id="admin-payouts-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 6: SETTINGS & CLOUD -->
+      <section id="admin-tab-settings" class="hidden space-y-4">
+        <div class="admin-card rounded-2xl p-4 space-y-3">
+          <h2 class="font-bold text-sm text-white">Auto-Verification &amp; Cloud Server Settings</h2>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input id="set-instant-verify" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-emerald-600" />
+            <span>Enable Instant Auto-Verify &amp; Instant Reward (Synced across all devices)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input id="set-require-screenshot" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-indigo-600" />
+            <span>Require Screenshot Proof (Uses Gemini AI Vision if API Key is set)</span>
+          </label>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Gemini API Key (for AI Screenshot Verification, Auto-Scout &amp; Mailer)</label>
+            <input id="set-gemini-key" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Email Webhook URL (Optional — Make.com / Zapier / Brevo)</label>
+            <input id="set-webhook-url" type="url" placeholder="https://hook.eu2.make.com/..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Admin PIN</label>
+            <input id="set-admin-pin" type="text" maxlength="8" class="w-40 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+            <input id="set-auto-dispatch" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-indigo-600" />
+            <span>Auto-Dispatch Webhook when Restaurant Review Limit is Hit</span>
+          </label>
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button type="button" onclick="saveAdminSettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Save &amp; Sync to Server</button>
+            <button type="button" onclick="seedCloudDefaults()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Push Sample Venues to Server</button>
+          </div>
+        </div>
+
+        <div class="admin-card rounded-2xl p-4 space-y-2">
+          <h2 class="font-bold text-sm text-white">Firebase Cloud Server Config</h2>
+          <p class="text-[11px] text-slate-400">Default Firebase Firestore server (<code class="text-indigo-300">web01-13dc1</code>) is embedded so changes made on one phone appear live on all phones. Paste a custom config JSON only if you want to switch servers.</p>
+          <textarea id="set-firebase-json" rows="4" placeholder='{"apiKey":"...","projectId":"..."}' class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-emerald-300"></textarea>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS                                                    -->
+  <!-- ========================================================= -->
+
+  <!-- Task Modal -->
+  <div id="task-modal" onclick="if(event.target===this) closeModal('task-modal')" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl">
+      <div class="flex justify-between items-start">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Instant Auto-Verify Task</span>
+          <h3 id="tm-name" class="font-extrabold text-lg text-slate-900 mt-1"></h3>
+          <p id="tm-loc" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeModal('task-modal')" class="text-slate-400 hover:text-slate-700 text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-slate-800">Step 1: Copy Your Unique Review</span>
+          <span id="tm-review-id" class="text-[10px] font-mono bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md"></span>
+        </div>
+        <p id="tm-review-text" class="text-xs text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-slate-200 select-all"></p>
+        <button type="button" onclick="copyAssignedReview()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-95 transition">
+          1-Tap Copy Review
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-indigo-950">Step 2: Post on Google Maps</p>
+          <p class="text-[11px] text-indigo-700">Leave a 5-star review with this text, then copy your review share link.</p>
+        </div>
+        <a id="tm-gmap-link" href="#" target="_blank" rel="noopener" onclick="markMapOpened()" class="shrink-0 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Open Map &rarr;</a>
+      </div>
+
+      <div class="space-y-2.5">
+        <label class="block text-xs font-bold text-slate-800">Step 3: Paste Your Live Review Share Link</label>
+        <input id="tm-share-url" type="url" placeholder="https://maps.app.goo.gl/..." class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-300 text-xs focus:outline-none focus:border-indigo-600" />
+        
+        <div id="tm-screenshot-box" class="space-y-1.5 pt-1">
+          <label class="block text-xs font-bold text-slate-700">Screenshot Proof <span id="tm-ss-req-label" class="text-[10px] font-normal text-slate-400">(Optional — boosts AI instant verify)</span></label>
+          <input id="tm-screenshot" type="file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+        </div>
+
+        <p id="tm-verify-status" class="hidden text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-3 py-2 rounded-xl"></p>
+
+        <button type="button" id="btn-submit-review" onclick="submitAndAutoVerifyReview()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition">
+          Auto-Verify &amp; Claim Instant Reward
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profile-modal" onclick="if(event.target===this) closeModal('profile-modal')" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-base text-slate-900">Google Profile &amp; UPI</h3>
+        <button type="button" onclick="closeModal('profile-modal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Google Display Name</label>
+        <input id="prof-name" type="text" placeholder="e.g. Alex Morgan" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Google Maps Contributor Profile Link</label>
+        <input id="prof-gmap" type="url" placeholder="https://maps.app.goo.gl/... or google.com/maps/contrib/..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Default UPI ID</label>
+        <input id="prof-upi" type="text" placeholder="yourname@upi" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      </div>
+      <button type="button" onclick="saveUserProfile()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Save Profile</button>
+    </div>
+  </div>
+
+  <!-- Withdraw Modal -->
+  <div id="withdraw-modal" onclick="if(event.target===this) closeModal('withdraw-modal')" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-base text-slate-900">Withdraw via UPI</h3>
+        <button type="button" onclick="closeModal('withdraw-modal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600">Available Instant Balance: <strong id="wd-avail" class="text-indigo-600">0 Coins</strong></p>
+      <input id="wd-amount" type="number" min="50" placeholder="Enter Coins (Min 50)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      <input id="wd-upi" type="text" placeholder="UPI ID (e.g. name@okaxis)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+      <button type="button" onclick="submitWithdrawal()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Request Payout</button>
+    </div>
+  </div>
+
+  <!-- Add/Edit Restaurant Modal -->
+  <div id="rest-form-modal" onclick="if(event.target===this) closeModal('rest-form-modal')" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-5 text-white space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 id="rf-title" class="font-bold text-base">Add Restaurant</h3>
+        <button type="button" onclick="closeModal('rest-form-modal')" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <input id="rf-id" type="hidden" />
+      <input id="rf-name" type="text" placeholder="Restaurant Name" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-loc" type="text" placeholder="City, Country (e.g. New York, USA)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-gmap" type="url" placeholder="Google Maps URL" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <input id="rf-email" type="email" placeholder="Business Email (for Proof Report)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Reward Coins</label>
+          <input id="rf-coins" type="number" value="15" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Review Limit (Auto-Hide)</label>
+          <input id="rf-target" type="number" value="100" min="1" max="2000" placeholder="e.g. 100" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white" />
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-400">Once verified reviews hit this limit, the venue automatically disappears from the user home screen and is ready for Proof PDF download.</p>
+      <button type="button" onclick="saveRestaurantForm()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-bold text-xs">Save to Cloud Server</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC + FIREBASE REALTIME SERVER + PDF ENGINE -->
+  <!-- ========================================================= -->
+  <script>
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAzeTkfbCPCsrP9KbhSenb21KMm0AQu7YY",
+      authDomain: "web01-13dc1.firebaseapp.com",
+      projectId: "web01-13dc1",
+      storageBucket: "web01-13dc1.firebasestorage.app",
+      messagingSenderId: "916245233563",
+      appId: "1:916245233563:web:d5937ce6775562fa11ab3e",
+      measurementId: "G-E6DWL425SX"
+    };
+
+    // ---------- 1. DETERMINISTIC 2,000-REVIEW ENGINE ----------
+    const OPENERS = [
+      "Stepping inside felt like a quiet retreat from the city rush,",
+      "From the very first course, the culinary precision stood out,",
+      "Rarely do you find a dining room with such understated elegance,",
+      "Every detail at the table reflected quiet craftsmanship,",
+      "The evening unfolded with a remarkably calm rhythm,",
+      "Right from the welcome at the entrance, the tone was set,",
+      "Unlike typical upscale spots, the atmosphere felt genuinely composed,",
+      "It was refreshing to experience a kitchen focused on subtle balance,",
+      "The transition from starters to mains felt seamlessly orchestrated,",
+      "What immediately caught my attention was the refined attention to detail,"
+    ];
+
+    const RARE_ANCHORS = [
+      "especially the unhurried pacing between courses",
+      "highlighted by the velvety acoustic balance in the room",
+      "paired with thoughtfully layered flavor profiles",
+      "supported by impeccable tableside poise throughout",
+      "framed by warmly calibrated lighting across the dining area",
+      "anchored by a subtle aromatic depth in every dish",
+      "elevated by effortlessly composed plating on each plate",
+      "matched with a refined hospitality rhythm that never felt rushed",
+      "complemented by crisp linen textures and serene table spacing",
+      "distinguished by a delicate contrast of warm and bright notes",
+      "backed by quietly attentive staff who anticipated every need",
+      "shaped by a restrained yet confident culinary hand",
+      "accented by an inviting stillness rare for a busy evening",
+      "defined by clean, lingering finishes on the palate",
+      "enriched by tasteful tableware and unhurried conversation space",
+      "marked by a graceful balance between richness and lightness",
+      "underscored by seamless coordination from kitchen to table",
+      "enhanced by an intimate glow that made the space feel timeless",
+      "guided by a thoughtful progression of textures and temperatures",
+      "rounded out by polished, unpretentious warmth from the hosts"
+    ];
+
+    const CLOSINGS = [
+      "—making the entire evening feel genuinely restorative.",
+      "—leaving a lingering impression long after the final bite.",
+      "—turning a simple dinner into a quietly memorable occasion.",
+      "—setting a benchmark that very few dining rooms reach.",
+      "—proving that true luxury lies in restraint and consistency.",
+      "—giving us every reason to return for a slower weekend meal.",
+      "—earning a permanent spot on my personal dining shortlist.",
+      "—delivering an experience that felt curated rather than routine.",
+      "—making the time at the table pass far too quickly.",
+      "—offering a level of composure that is hard to forget."
+    ];
+
+    function getReviewById(id) {
+      const safeId = Math.abs(parseInt(id, 10) || 0) % 2000;
+      const o = Math.floor(safeId / 200);
+      const a = Math.floor((safeId % 200) / 10);
+      const c = safeId % 10;
+      return {
+        id: safeId,
+        fullReview: `${OPENERS[o]} ${RARE_ANCHORS[a]} ${CLOSINGS[c]}`,
+        verificationKey: RARE_ANCHORS[a]
+      };
+    }
+
+    // ---------- 2. STATE, NETLIFY IDENTITY & CLOUD SERVER ----------
+    const STORAGE_KEY = "reviewpal_v5_netlify_state";
+
+    const DEFAULT_STATE = {
+      settings: {
+        adminPin: "1234",
+        geminiKey: "",
+        webhookUrl: "",
+        autoDispatch: false,
+        instantVerify: true,
+        requireScreenshot: false,
+        firebaseJson: ""
+      },
+      user: {
+        id: "",
+        email: "",
+        name: "",
+        gmapProfile: "",
+        upiId: ""
+      },
+      restaurants: [
+        {
+          id: "rest_1",
+          name: "The Russian Tea Room",
+          location: "Midtown Manhattan, New York",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=The+Russian+Tea+Room+New+York",
+          email: "info@russiantearoomnyc.com",
+          rewardCoins: 20,
+          targetCount: 100,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000003
+        },
+        {
+          id: "rest_2",
+          name: "Indian Garden Mall Of Scandinavia",
+          location: "Solna, Stockholm, Sweden",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=Indian+Garden+Mall+Of+Scandinavia",
+          email: "info@indiangarden.nu",
+          rewardCoins: 15,
+          targetCount: 100,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000002
+        },
+        {
+          id: "rest_3",
+          name: "Dine House by Eleven Course",
+          location: "Rohini, New Delhi, India",
+          gmapUrl: "https://www.google.com/maps/search/?api=1&query=Dine+House+by+Eleven+Course+Rohini",
+          email: "contact@elevencourse.in",
+          rewardCoins: 10,
+          targetCount: 100,
+          nextReviewId: 0,
+          status: "active",
+          createdAt: 1700000001
+        }
+      ],
+      submissions: [],
+      withdrawals: [],
+      scoutedLeads: []
+    };
+
+    let state = loadLocalState();
+    let db = null;
+    let isCloudConnected = false;
+    let hasReceivedCloudRests = false;
+    let currentNetlifyUser = null;
+    let isDemoLoggedIn = false;
+    let currentTaskContext = null;
+    let pendingDeleteId = null;
+    let pendingDeleteTimer = null;
+
+    function cloneDefaultState() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...cloneDefaultState(),
+          ...parsed,
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          user: { ...DEFAULT_STATE.user, ...(parsed.user || {}) },
+          restaurants: Array.isArray(parsed.restaurants) ? parsed.restaurants : cloneDefaultState().restaurants,
+          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+          withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+          scoutedLeads: Array.isArray(parsed.scoutedLeads) ? parsed.scoutedLeads : []
+        };
+      } catch {
+        return cloneDefaultState();
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Storage write warning:", e);
+      }
+    }
+
+    async function syncUserToNetlifyBackend() {
+      if (!currentNetlifyUser || typeof currentNetlifyUser.update !== "function") return;
+      try {
+        const balances = getUserBalances();
+        await currentNetlifyUser.update({
+          data: {
+            full_name: state.user.name || currentNetlifyUser.user_metadata?.full_name || "",
+            reviewpal: {
+              gmapProfile: state.user.gmapProfile || "",
+              upiId: state.user.upiId || "",
+              approvedCoins: balances.approved,
+              completedRestIds: balances.mySubs.filter(s => s.status === "approved").map(s => s.restId),
+              updatedAt: new Date().toISOString()
+            }
+          }
+        });
+      } catch (e) {
+        console.warn("Netlify metadata sync note:", e);
+      }
+    }
+
+    async function postToNetlifyForm(formName, fieldsObj) {
+      try {
+        const params = new URLSearchParams();
+        params.append("form-name", formName);
+        Object.entries(fieldsObj).forEach(([k, v]) => params.append(k, String(v ?? "")));
+        await fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString()
+        });
+      } catch (e) {
+        console.warn("Netlify Form post skipped:", e);
+      }
+    }
+
+    // ---------- NETLIFY IDENTITY GOOGLE AUTH ----------
+    function initNetlifyAuth() {
+      const isLocalFile = window.location.protocol === "file:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if (isLocalFile) {
+        document.getElementById("btn-local-demo-login").classList.remove("hidden");
+      }
+
+      if (typeof window.netlifyIdentity !== "undefined") {
+        window.netlifyIdentity.on("init", user => handleNetlifyUserSession(user));
+        window.netlifyIdentity.on("login", user => {
+          window.netlifyIdentity.close();
+          handleNetlifyUserSession(user);
+          showToast("Signed in with Google!", "success");
+        });
+        window.netlifyIdentity.on("logout", () => {
+          currentNetlifyUser = null;
+          isDemoLoggedIn = false;
+          state.user.id = "";
+          state.user.email = "";
+          saveLocalState();
+          showCorrectScreen();
+          showToast("Signed out.", "info");
+        });
+        window.netlifyIdentity.init();
+      } else {
+        document.getElementById("btn-local-demo-login").classList.remove("hidden");
+        showCorrectScreen();
+      }
+    }
+
+    function handleNetlifyUserSession(user) {
+      currentNetlifyUser = user || null;
+      if (user) {
+        const meta = user.user_metadata || {};
+        const rp = meta.reviewpal || {};
+        state.user.id = user.id || user.email;
+        state.user.email = user.email || "";
+        state.user.name = meta.full_name || state.user.name || (user.email ? user.email.split("@")[0] : "User");
+        if (rp.gmapProfile) state.user.gmapProfile = rp.gmapProfile;
+        if (rp.upiId) state.user.upiId = rp.upiId;
+        saveLocalState();
+      }
+      showCorrectScreen();
+    }
+
+    function loginWithGoogle() {
+      if (typeof window.netlifyIdentity !== "undefined") {
+        try {
+          window.netlifyIdentity.open("login");
+        } catch (e) {
+          showToast("Enable Identity + Google Provider in Netlify Dashboard.", "error");
+        }
+      } else {
+        showToast("Netlify Identity loads once hosted on Netlify.", "error");
+      }
+    }
+
+    function enterLocalDemoMode() {
+      isDemoLoggedIn = true;
+      state.user.id = state.user.id || ("demo_" + Date.now());
+      state.user.email = state.user.email || "demo@reviewpal.local";
+      state.user.name = state.user.name || "Demo User";
+      saveLocalState();
+      showCorrectScreen();
+      showToast("Local Preview Mode active.", "info");
+    }
+
+    function logoutGoogle() {
+      if (currentNetlifyUser && typeof window.netlifyIdentity !== "undefined") {
+        window.netlifyIdentity.logout();
+      } else {
+        isDemoLoggedIn = false;
+        showCorrectScreen();
+      }
+    }
+
+    function showCorrectScreen() {
+      const adminVisible = !document.getElementById("admin-portal").classList.contains("hidden");
+      if (adminVisible) return;
+
+      const isLoggedIn = Boolean(currentNetlifyUser || isDemoLoggedIn);
+      document.getElementById("login-gate").classList.toggle("hidden", isLoggedIn);
+      document.getElementById("user-portal").classList.toggle("hidden", !isLoggedIn);
+      if (isLoggedIn) renderUserPortal();
+    }
+
+    // ---------- REAL-TIME CLOUD SERVER SYNC (FIREBASE FIRESTORE) ----------
+    function updateCloudStatusUI(connected, labelText = "") {
+      const uBadge = document.getElementById("cloud-badge");
+      const aBadge = document.getElementById("admin-cloud-status");
+      if (connected) {
+        uBadge.textContent = labelText || "Cloud Live";
+        uBadge.className = "px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700";
+        aBadge.textContent = labelText || "Server Live";
+        aBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300";
+      } else {
+        uBadge.textContent = labelText || "Offline";
+        uBadge.className = "px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700";
+        aBadge.textContent = labelText || "Local Only";
+        aBadge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300";
+      }
+    }
+
+    function refreshActiveView() {
+      if (currentNetlifyUser || isDemoLoggedIn) renderUserPortal();
+      const adminVisible = !document.getElementById("admin-portal").classList.contains("hidden");
+      if (adminVisible) renderAdminAll();
+    }
+
+    function initCloudDatabase() {
+      let cfg = EMBEDDED_FIREBASE_CONFIG;
+      if (state.settings.firebaseJson) {
+        try {
+          const parsedCfg = JSON.parse(state.settings.firebaseJson);
+          if (parsedCfg && parsedCfg.projectId) cfg = parsedCfg;
+        } catch (e) {}
+      }
+      if (!cfg || !cfg.projectId || typeof firebase === "undefined") {
+        updateCloudStatusUI(false, "Offline");
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(cfg);
+        db = firebase.firestore();
+        isCloudConnected = true;
+        updateCloudStatusUI(true, "Cloud Live");
+
+        if (Array.isArray(window._unsubCloud)) {
+          window._unsubCloud.forEach(fn => { try { fn(); } catch (_) {} });
+        }
+        window._unsubCloud = [];
+
+        // 1) Realtime Restaurants Listener (Server is Source of Truth)
+        const unsubRests = db.collection("restaurants").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          cloudList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          if (cloudList.length > 0 || hasReceivedCloudRests) {
+            state.restaurants = cloudList;
+            saveLocalState();
+            refreshActiveView();
+          }
+          hasReceivedCloudRests = true;
+          updateCloudStatusUI(true, "Cloud Live");
+        }, err => {
+          console.warn("Firestore restaurants error:", err);
+          updateCloudStatusUI(false, "Rules Blocked");
+        });
+
+        // 2) Realtime Submissions Listener (Server is Source of Truth)
+        const unsubSubs = db.collection("submissions").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          cloudList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          state.submissions = cloudList;
+          saveLocalState();
+          refreshActiveView();
+        }, err => console.warn("Firestore submissions error:", err));
+
+        // 3) Realtime Withdrawals Listener (Server is Source of Truth)
+        const unsubWds = db.collection("withdrawals").onSnapshot(snap => {
+          const cloudList = [];
+          snap.forEach(doc => cloudList.push({ id: doc.id, ...doc.data() }));
+          cloudList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          state.withdrawals = cloudList;
+          saveLocalState();
+          refreshActiveView();
+        }, err => console.warn("Firestore withdrawals error:", err));
+
+        // 4) Realtime Shared App Config Listener (Instant Verify / Screenshot Toggle / Admin PIN)
+        const unsubCfg = db.collection("config").doc("app").onSnapshot(doc => {
+          if (doc.exists) {
+            const d = doc.data() || {};
+            if (typeof d.instantVerify === "boolean") state.settings.instantVerify = d.instantVerify;
+            if (typeof d.requireScreenshot === "boolean") state.settings.requireScreenshot = d.requireScreenshot;
+            if (typeof d.autoDispatch === "boolean") state.settings.autoDispatch = d.autoDispatch;
+            if (d.adminPin) state.settings.adminPin = d.adminPin;
+            saveLocalState();
+            refreshActiveView();
+          }
+        }, () => {});
+
+        window._unsubCloud.push(unsubRests, unsubSubs, unsubWds, unsubCfg);
+      } catch (err) {
+        console.warn("Firebase init error:", err);
+        updateCloudStatusUI(false, "Offline");
+      }
+    }
+
+    function getUserBalances() {
+      const uid = state.user.id || "guest";
+      const mySubs = state.submissions.filter(s => s.userId === uid);
+      const myWds = state.withdrawals.filter(w => w.userId === uid);
+
+      const earnedApproved = mySubs.filter(s => s.status === "approved").reduce((sum, s) => sum + (Number(s.coins) || 0), 0);
+      const pendingLocked = mySubs.filter(s => s.status === "pending").reduce((sum, s) => sum + (Number(s.coins) || 0), 0);
+      const withdrawnTotal = myWds.filter(w => w.status !== "rejected").reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+
+      return {
+        approved: Math.max(0, earnedApproved - withdrawnTotal),
+        pending: pendingLocked,
+        mySubs
+      };
+    }
+
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 max-w-[90vw] text-center pointer-events-none ";
+      if (type === "success") el.classList.add("bg-emerald-600", "text-white");
+      else if (type === "error") el.classList.add("bg-rose-600", "text-white");
+      else el.classList.add("bg-slate-900", "text-white");
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 3400);
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.add("hidden");
+    }
+
+    // ---------- 3. USER PORTAL (AUTO-HIDE COMPLETED VENUES) ----------
+    function renderUserPortal() {
+      const balances = getUserBalances();
+      document.getElementById("user-approved-coins").textContent = balances.approved;
+      document.getElementById("header-user-email").textContent = state.user.email || state.user.name || "Signed In";
+      document.getElementById("user-auto-badge").textContent = state.settings.instantVerify ? "Instant Reward" : "Manual Review";
+
+      const profileBound = Boolean(state.user.name && state.user.gmapProfile);
+      document.getElementById("profile-warning").classList.toggle("hidden", profileBound);
+      document.getElementById("header-profile-dot").className = `w-2 h-2 rounded-full ${profileBound ? "bg-emerald-500" : "bg-amber-500"}`;
+
+      const taskContainer = document.getElementById("user-tasks-view");
+      // Automatically hide any restaurant whose status is not 'active' OR whose verified count reached its Review Limit
+      const activeRests = state.restaurants.filter(r => {
+        if (r.status !== "active") return false;
+        const approvedCount = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+        const limit = Number(r.targetCount) || 100;
+        return approvedCount < limit;
+      });
+
+      if (activeRests.length === 0) {
+        taskContainer.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">No active restaurant tasks available right now. Check back soon!</div>`;
+      } else {
+        taskContainer.innerHTML = activeRests.map(r => {
+          const approvedCount = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+          const limit = Number(r.targetCount) || 100;
+          const alreadyDoneByMe = balances.mySubs.some(s => s.restId === r.id && s.status !== "rejected");
+          const pct = Math.min(100, Math.round((approvedCount / Math.max(1, limit)) * 100));
+
+          return `
+            <div class="glass-card rounded-3xl p-4 shadow-sm space-y-3">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">${escapeHtml(r.name)}</h3>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.location)}</p>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 font-extrabold text-xs border border-emerald-200">+${r.rewardCoins} Coins</span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-[10px] font-semibold text-slate-500">
+                  <span>Slots Filled</span>
+                  <span>${approvedCount} / ${limit}</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-indigo-600 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+
+              ${alreadyDoneByMe
+                ? `<button type="button" disabled class="w-full py-2.5 rounded-2xl bg-emerald-50 text-emerald-700 text-xs font-bold cursor-not-allowed">Verified &amp; Rewarded</button>`
+                : `<button type="button" onclick="openTaskModal('${escapeHtml(r.id)}')" class="w-full py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold active:scale-95 transition">Start Task &amp; Earn Instant Coins</button>`
+              }
+            </div>
+          `;
+        }).join("");
+      }
+
+      const histContainer = document.getElementById("user-history-view");
+      if (balances.mySubs.length === 0) {
+        histContainer.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">You have not completed any review tasks yet.</div>`;
+      } else {
+        histContainer.innerHTML = [...balances.mySubs].reverse().map(s => {
+          const rest = state.restaurants.find(r => r.id === s.restId) || { name: s.restName || "Restaurant" };
+          const badge = s.status === "approved"
+            ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-bold">Instant +${s.coins} Coins</span>`
+            : s.status === "rejected"
+              ? `<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-bold">Revoked</span>`
+              : `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700 text-[10px] font-bold">Pending</span>`;
+          return `
+            <div class="glass-card rounded-2xl p-3.5 space-y-1.5">
+              <div class="flex justify-between items-center">
+                <h4 class="font-bold text-xs text-slate-900">${escapeHtml(rest.name)}</h4>
+                ${badge}
+              </div>
+              <p class="text-[10px] text-slate-500 truncate">Link: <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="text-indigo-600 underline">${escapeHtml(s.reviewUrl)}</a></p>
+              <p class="text-[10px] text-slate-400">ID #${s.assignedReviewId} &bull; ${escapeHtml(s.verifyMethod || "Auto-Verified")} &bull; ${new Date(s.createdAt).toLocaleString()}</p>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function switchUserTab(tab) {
+      const isTasks = tab === "tasks";
+      document.getElementById("user-tasks-view").classList.toggle("hidden", !isTasks);
+      document.getElementById("user-history-view").classList.toggle("hidden", isTasks);
+      document.getElementById("utab-tasks").className = isTasks
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition";
+      document.getElementById("utab-history").className = !isTasks
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        : "flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition";
+    }
+
+    function openProfileModal() {
+      document.getElementById("prof-name").value = state.user.name || "";
+      document.getElementById("prof-gmap").value = state.user.gmapProfile || "";
+      document.getElementById("prof-upi").value = state.user.upiId || "";
+      document.getElementById("profile-modal").classList.remove("hidden");
+    }
+
+    async function saveUserProfile() {
+      const name = document.getElementById("prof-name").value.trim();
+      const gmap = document.getElementById("prof-gmap").value.trim();
+      const upi = document.getElementById("prof-upi").value.trim();
+      if (!name || !gmap) return showToast("Please enter your name and Google Maps profile link.", "error");
+      const isValidMapUrl = /^(https?:\/\/)?(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps)/i.test(gmap);
+      if (!isValidMapUrl) {
+        return showToast("Enter a valid Google Maps URL (maps.app.goo.gl or google.com/maps).", "error");
+      }
+      state.user.name = name;
+      state.user.gmapProfile = gmap;
+      state.user.upiId = upi;
+      saveLocalState();
+      await syncUserToNetlifyBackend();
+      closeModal("profile-modal");
+      renderUserPortal();
+      showToast("Profile saved to your account.", "success");
+    }
+
+    function openTaskModal(restId) {
+      if (!state.user.name || !state.user.gmapProfile) {
+        openProfileModal();
+        return showToast("Save your Google Maps profile before starting a task.", "error");
+      }
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+
+      const reviewObj = getReviewById(rest.nextReviewId);
+      currentTaskContext = { restId: rest.id, restName: rest.name, reviewObj, startedAt: Date.now(), mapOpenedAt: 0 };
+
+      document.getElementById("tm-name").textContent = rest.name;
+      document.getElementById("tm-loc").textContent = rest.location;
+      document.getElementById("tm-review-id").textContent = `ID #${reviewObj.id}`;
+      document.getElementById("tm-review-text").textContent = reviewObj.fullReview;
+      document.getElementById("tm-gmap-link").href = rest.gmapUrl;
+      document.getElementById("tm-share-url").value = "";
+      document.getElementById("tm-screenshot").value = "";
+      document.getElementById("tm-verify-status").classList.add("hidden");
+      document.getElementById("tm-ss-req-label").textContent = state.settings.requireScreenshot
+        ? "(Required for Auto-Verify)"
+        : "(Optional — boosts AI instant verify)";
+      document.getElementById("task-modal").classList.remove("hidden");
+    }
+
+    function markMapOpened() {
+      if (currentTaskContext) currentTaskContext.mapOpenedAt = Date.now();
+    }
+
+    function copyAssignedReview() {
+      if (!currentTaskContext) return;
+      const text = currentTaskContext.reviewObj.fullReview;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("Review copied to clipboard.", "success"))
+          .catch(() => fallbackCopy(text, "Review copied to clipboard."));
+      } else {
+        fallbackCopy(text, "Review copied to clipboard.");
+      }
+    }
+
+    function fallbackCopy(text, successMsg = "Copied to clipboard.") {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      try {
+        document.execCommand("copy");
+        showToast(successMsg, "success");
+      } catch (_) {
+        showToast("Select the text box above to copy manually.", "info");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ---------- AUTO-COMPLETE LIMIT CHECKER (SERVER SYNCED) ----------
+    async function checkLimitAndAutoComplete(restId) {
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      const limit = Number(rest.targetCount) || 100;
+
+      if (approved.length >= limit && rest.status === "active") {
+        rest.status = "completed";
+        saveLocalState();
+        if (isCloudConnected && db) {
+          try {
+            await db.collection("restaurants").doc(restId).set({ status: "completed" }, { merge: true });
+          } catch (e) {
+            console.warn("Auto-complete cloud update error:", e);
+          }
+        }
+        checkAutoDispatchTarget(restId);
+      }
+    }
+
+    // ---------- INSTANT AUTO-VERIFICATION ENGINE ----------
+    async function submitAndAutoVerifyReview() {
+      if (!currentTaskContext) return;
+      const url = document.getElementById("tm-share-url").value.trim();
+      const ssInput = document.getElementById("tm-screenshot");
+      const ssFile = ssInput.files && ssInput.files[0] ? ssInput.files[0] : null;
+      const statusEl = document.getElementById("tm-verify-status");
+
+      if (!url) return showToast("Please paste your live Google Maps review share link.", "error");
+
+      const isValidGmap = /^(https?:\/\/)?(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps)/i.test(url);
+      if (!isValidGmap) return showToast("Only valid Google Maps review links are accepted.", "error");
+
+      const isDuplicate = state.submissions.some(s => s.reviewUrl.toLowerCase() === url.toLowerCase());
+      if (isDuplicate) return showToast("Duplicate link detected. This link has already been rewarded.", "error");
+
+      if (state.settings.requireScreenshot && !ssFile) {
+        return showToast("Please upload a screenshot of your posted review.", "error");
+      }
+
+      if (!currentTaskContext.mapOpenedAt) {
+        return showToast("Please tap 'Open Map' first and post your review on Google Maps.", "error");
+      }
+
+      const elapsedSec = (Date.now() - currentTaskContext.mapOpenedAt) / 1000;
+      if (elapsedSec < 10) {
+        return showToast(`Please finish posting on Google Maps (${Math.ceil(10 - elapsedSec)}s remaining).`, "error");
+      }
+
+      const rest = state.restaurants.find(r => r.id === currentTaskContext.restId);
+      if (!rest) return;
+
+      const btn = document.getElementById("btn-submit-review");
+      btn.disabled = true;
+      btn.textContent = "Auto-Verifying...";
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "Step 1/2: Checking Google Maps link authenticity...";
+
+      let verifyMethod = "Link + Anti-Bot Verified";
+      let passedAutoVerify = Boolean(state.settings.instantVerify);
+
+      try {
+        try {
+          const fnRes = await fetch("/.netlify/functions/verify-review", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              reviewUrl: url,
+              restaurantName: rest.name,
+              verificationKey: currentTaskContext.reviewObj.verificationKey
+            })
+          });
+          if (fnRes.ok) {
+            const fnData = await fnRes.json();
+            if (fnData && fnData.valid === false) {
+              throw new Error(fnData.reason || "Google Maps link could not be verified.");
+            }
+            verifyMethod = "Netlify Backend Verified";
+          }
+        } catch (fnErr) {
+          if (fnErr.message && fnErr.message.includes("Google Maps link")) throw fnErr;
+        }
+
+        if (ssFile && state.settings.geminiKey) {
+          statusEl.textContent = "Step 2/2: AI scanning screenshot for 5-star review & rare key...";
+          const b64 = await readFileAsBase64(ssFile);
+          const aiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.settings.geminiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: `Check this Google Maps review screenshot. Does it show a posted 5-star review for "${rest.name}" containing the phrase "${currentTaskContext.reviewObj.verificationKey}" (or most of it)? Return ONLY JSON: {"verified": true/false, "reason": "short reason"}` },
+                  { inline_data: { mime_type: ssFile.type || "image/jpeg", data: b64 } }
+                ]
+              }]
+            })
+          });
+          const aiData = await aiRes.json();
+          const rawTxt = aiData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const match = rawTxt.match(/\{[\s\S]*\}/);
+          if (match) {
+            const parsed = JSON.parse(match[0]);
+            if (!parsed.verified) {
+              throw new Error("AI Screenshot Check Failed: " + (parsed.reason || "Review text or 5-star rating not matched."));
+            }
+            verifyMethod = "AI Vision + Netlify Verified";
+          }
+        }
+
+        const subId = "sub_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const finalStatus = passedAutoVerify ? "approved" : "pending";
+        const sub = {
+          id: subId,
+          userId: state.user.id || "guest",
+          userEmail: state.user.email || "",
+          restId: rest.id,
+          restName: rest.name,
+          reviewerName: state.user.name,
+          gmapProfile: state.user.gmapProfile,
+          upiId: state.user.upiId || "",
+          reviewUrl: url,
+          assignedReviewId: currentTaskContext.reviewObj.id,
+          verificationKey: currentTaskContext.reviewObj.verificationKey,
+          verifyMethod,
+          coins: rest.rewardCoins,
+          status: finalStatus,
+          startedAt: currentTaskContext.startedAt,
+          createdAt: Date.now()
+        };
+
+        const nextId = ((Number(rest.nextReviewId) || 0) + 1) % 2000;
+        state.submissions.push(sub);
+        rest.nextReviewId = nextId;
+        saveLocalState();
+
+        // Save to Cloud Server (Firestore)
+        if (isCloudConnected && db) {
+          await db.collection("submissions").doc(subId).set(sub);
+          await db.collection("restaurants").doc(rest.id).set({ nextReviewId: nextId }, { merge: true });
+        }
+
+        // Also log to Netlify Forms & Identity Metadata
+        await postToNetlifyForm("review-submissions", {
+          submissionId: subId,
+          userEmail: sub.userEmail,
+          reviewerName: sub.reviewerName,
+          restaurantName: sub.restName,
+          reviewUrl: sub.reviewUrl,
+          assignedReviewId: sub.assignedReviewId,
+          verificationMethod: verifyMethod,
+          coinsAwarded: finalStatus === "approved" ? sub.coins : 0,
+          status: finalStatus
+        });
+        await syncUserToNetlifyBackend();
+
+        if (finalStatus === "approved") {
+          await checkLimitAndAutoComplete(rest.id);
+        }
+
+        renderUserPortal();
+        closeModal("task-modal");
+        showToast(
+          finalStatus === "approved"
+            ? `Verified! +${rest.rewardCoins} Coins added instantly!`
+            : "Submitted for review.",
+          "success"
+        );
+      } catch (err) {
+        statusEl.textContent = err.message;
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Auto-Verify & Claim Instant Reward";
+      }
+    }
+
+    function openWithdrawModal() {
+      const bal = getUserBalances().approved;
+      document.getElementById("wd-avail").textContent = `${bal} Coins`;
+      document.getElementById("wd-upi").value = state.user.upiId || "";
+      document.getElementById("wd-amount").value = "";
+      document.getElementById("withdraw-modal").classList.remove("hidden");
+    }
+
+    async function submitWithdrawal() {
+      const bal = getUserBalances().approved;
+      const amt = parseInt(document.getElementById("wd-amount").value, 10);
+      const upi = document.getElementById("wd-upi").value.trim();
+      if (!amt || amt < 50) return showToast("Minimum withdrawal is 50 coins.", "error");
+      if (amt > bal) return showToast("Insufficient instant coin balance.", "error");
+      if (!upi || !upi.includes("@")) return showToast("Please enter a valid UPI ID.", "error");
+
+      state.user.upiId = upi;
+      const wdId = "wd_" + Date.now();
+      const wdObj = {
+        id: wdId,
+        userId: state.user.id || "guest",
+        userEmail: state.user.email || "",
+        userName: state.user.name || "User",
+        upiId: upi,
+        amount: amt,
+        status: "pending",
+        createdAt: Date.now()
+      };
+
+      state.withdrawals.push(wdObj);
+      saveLocalState();
+
+      try {
+        if (isCloudConnected && db) {
+          await db.collection("withdrawals").doc(wdId).set(wdObj);
+        }
+      } catch (e) {
+        showToast("Cloud sync error: " + e.message, "error");
+      }
+
+      await postToNetlifyForm("upi-payouts", {
+        withdrawalId: wdId,
+        userEmail: wdObj.userEmail,
+        userName: wdObj.userName,
+        upiId: upi,
+        amountCoins: amt,
+        status: "pending"
+      });
+      await syncUserToNetlifyBackend();
+
+      renderUserPortal();
+      closeModal("withdraw-modal");
+      showToast("UPI Payout request synced to server.", "success");
+    }
+
+    // ---------- 4. ADMIN GATE & ROUTING ----------
+    function openAdminGate() {
+      document.getElementById("admin-pin-input").value = "";
+      document.getElementById("admin-pin-modal").classList.remove("hidden");
+      setTimeout(() => {
+        const inp = document.getElementById("admin-pin-input");
+        if (inp) inp.focus();
+      }, 100);
+    }
+
+    function verifyAdminPin() {
+      const entered = document.getElementById("admin-pin-input").value.trim();
+      if (entered !== state.settings.adminPin) {
+        return showToast("Incorrect Admin PIN.", "error");
+      }
+      closeModal("admin-pin-modal");
+      enterAdmin();
+    }
+
+    function enterAdmin() {
+      document.getElementById("login-gate").classList.add("hidden");
+      document.getElementById("user-portal").classList.add("hidden");
+      document.getElementById("admin-portal").classList.remove("hidden");
+      if (window.location.hash !== "#admin") window.location.hash = "admin";
+      populateSettingsForm();
+      renderAdminAll();
+    }
+
+    function exitAdmin() {
+      document.getElementById("admin-portal").classList.add("hidden");
+      if (window.location.hash === "#admin") {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      showCorrectScreen();
+    }
+
+    function switchAdminTab(tab) {
+      ["restaurants", "queue", "scout", "mailer", "payouts", "settings"].forEach(t => {
+        document.getElementById(`admin-tab-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`atab-${t}`).className = t === tab
+          ? "admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white"
+          : "admin-tab whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300";
+      });
+      if (tab === "mailer") populateMailerDropdown();
+      if (tab === "settings") populateSettingsForm();
+    }
+
+    function populateSettingsForm() {
+      document.getElementById("set-instant-verify").checked = Boolean(state.settings.instantVerify);
+      document.getElementById("set-require-screenshot").checked = Boolean(state.settings.requireScreenshot);
+      document.getElementById("set-firebase-json").value = state.settings.firebaseJson || "";
+      document.getElementById("set-gemini-key").value = state.settings.geminiKey || "";
+      document.getElementById("set-webhook-url").value = state.settings.webhookUrl || "";
+      document.getElementById("set-admin-pin").value = state.settings.adminPin || "1234";
+      document.getElementById("set-auto-dispatch").checked = Boolean(state.settings.autoDispatch);
+    }
+
+    function renderAdminAll() {
+      const liveVenues = state.restaurants.filter(r => {
+        const cnt = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+        return r.status === "active" && cnt < (Number(r.targetCount) || 100);
+      }).length;
+      document.getElementById("stat-venues").textContent = liveVenues;
+      document.getElementById("stat-pending").textContent = state.submissions.filter(s => s.status === "pending").length;
+      document.getElementById("stat-approved").textContent = state.submissions.filter(s => s.status === "approved").length;
+      const pendingPay = state.withdrawals.filter(w => w.status === "pending").reduce((acc, w) => acc + (Number(w.amount) || 0), 0);
+      document.getElementById("stat-payouts").textContent = `₹${pendingPay}`;
+
+      renderAdminRestaurants();
+      renderAdminQueue();
+      renderAdminPayouts();
+      renderScoutResults();
+      populateMailerDropdown();
+    }
+
+    // ---------- 5. ADMIN RESTAURANTS CRUD + DIRECT PDF DOWNLOAD ----------
+    function renderAdminRestaurants() {
+      const list = document.getElementById("admin-rest-list");
+      if (state.restaurants.length === 0) {
+        list.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-500">No restaurants added yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.restaurants.map(r => {
+        const approved = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+        const limit = Number(r.targetCount) || 100;
+        const isLimitHit = approved >= limit || r.status === "completed";
+        const displayStatus = isLimitHit ? "COMPLETED" : r.status.toUpperCase();
+        const statusColor = isLimitHit
+          ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
+          : r.status === "active"
+            ? "bg-emerald-500/20 text-emerald-300"
+            : r.status === "paused"
+              ? "bg-amber-500/20 text-amber-300"
+              : "bg-slate-700 text-slate-400";
+        const isConfirmingDel = pendingDeleteId === r.id;
+        return `
+          <div class="admin-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-white">${escapeHtml(r.name)}</h3>
+                <p class="text-[11px] text-slate-400">${escapeHtml(r.location)}</p>
+                <p class="text-[11px] text-indigo-300 mt-0.5">${escapeHtml(r.email || "No email")}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${statusColor}">${displayStatus}</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-300 bg-slate-900/70 px-3 py-2 rounded-xl">
+              <span>Limit: <strong>${approved}/${limit}</strong></span>
+              <span>Reward: <strong>${r.rewardCoins} Coins</strong></span>
+              <span>Next ID: <strong>#${r.nextReviewId || 0}</strong></span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" onclick="downloadProofPdf('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Download PDF (${approved})</button>
+              <button type="button" onclick="openRestFormModal('${escapeHtml(r.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">Edit</button>
+              <button type="button" onclick="toggleRestStatus('${escapeHtml(r.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">${r.status === "active" ? "Pause" : "Activate"}</button>
+              <button type="button" onclick="deleteRestPermanent('${escapeHtml(r.id)}')" class="px-2.5 py-1.5 rounded-lg ${isConfirmingDel ? "bg-rose-600 text-white" : "bg-rose-900/50 hover:bg-rose-800 text-rose-200"} text-[11px] font-semibold">${isConfirmingDel ? "Tap Again" : "Delete"}</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openRestFormModal(restId = "") {
+      const rest = state.restaurants.find(r => r.id === restId);
+      document.getElementById("rf-title").textContent = rest ? "Edit Restaurant" : "Add New Restaurant";
+      document.getElementById("rf-id").value = rest ? rest.id : "";
+      document.getElementById("rf-name").value = rest ? rest.name : "";
+      document.getElementById("rf-loc").value = rest ? rest.location : "";
+      document.getElementById("rf-gmap").value = rest ? rest.gmapUrl : "";
+      document.getElementById("rf-email").value = rest ? rest.email : "";
+      document.getElementById("rf-coins").value = rest ? rest.rewardCoins : 15;
+      document.getElementById("rf-target").value = rest ? rest.targetCount : 100;
+      document.getElementById("rest-form-modal").classList.remove("hidden");
+    }
+
+    async function saveRestaurantForm() {
+      const id = document.getElementById("rf-id").value;
+      const name = document.getElementById("rf-name").value.trim();
+      const location = document.getElementById("rf-loc").value.trim();
+      const gmapUrl = document.getElementById("rf-gmap").value.trim();
+      const email = document.getElementById("rf-email").value.trim();
+      const rewardCoins = parseInt(document.getElementById("rf-coins").value, 10) || 10;
+      const targetCount = parseInt(document.getElementById("rf-target").value, 10) || 100;
+
+      if (!name || !gmapUrl) return showToast("Restaurant name and Google Maps URL are required.", "error");
+
+      try {
+        if (id) {
+          const approved = state.submissions.filter(s => s.restId === id && s.status === "approved").length;
+          const nextStatus = approved < targetCount ? "active" : "completed";
+          const updates = { name, location, gmapUrl, email, rewardCoins, targetCount, status: nextStatus };
+          const r = state.restaurants.find(x => x.id === id);
+          if (r) Object.assign(r, updates);
+          saveLocalState();
+          renderAdminAll();
+          if (isCloudConnected && db) {
+            await db.collection("restaurants").doc(id).set(updates, { merge: true });
+          }
+        } else {
+          const newId = "rest_" + Date.now();
+          const newRest = {
+            id: newId, name, location, gmapUrl, email, rewardCoins, targetCount,
+            nextReviewId: 0, status: "active", createdAt: Date.now()
+          };
+          state.restaurants.unshift(newRest);
+          saveLocalState();
+          renderAdminAll();
+          if (isCloudConnected && db) {
+            await db.collection("restaurants").doc(newId).set(newRest);
+          }
+        }
+        closeModal("rest-form-modal");
+        showToast("Saved & synced to Cloud Server!", "success");
+      } catch (e) {
+        closeModal("rest-form-modal");
+        showToast("Cloud write failed (check Firestore rules): " + e.message, "error");
+      }
+    }
+
+    async function toggleRestStatus(id) {
+      const r = state.restaurants.find(x => x.id === id);
+      if (!r) return;
+      const nextStatus = r.status === "active" ? "paused" : "active";
+      r.status = nextStatus;
+      saveLocalState();
+      renderAdminAll();
+      try {
+        if (isCloudConnected && db) await db.collection("restaurants").doc(id).set({ status: nextStatus }, { merge: true });
+        showToast(`Restaurant ${nextStatus} on server.`, "success");
+      } catch (e) {
+        showToast("Server sync error: " + e.message, "error");
+      }
+    }
+
+    async function deleteRestPermanent(id) {
+      if (pendingDeleteId !== id) {
+        pendingDeleteId = id;
+        renderAdminRestaurants();
+        clearTimeout(pendingDeleteTimer);
+        pendingDeleteTimer = setTimeout(() => {
+          pendingDeleteId = null;
+          renderAdminRestaurants();
+        }, 4000);
+        return showToast("Tap Delete again within 4s to confirm.", "info");
+      }
+      pendingDeleteId = null;
+      clearTimeout(pendingDeleteTimer);
+      state.restaurants = state.restaurants.filter(x => x.id !== id);
+      state.submissions = state.submissions.filter(s => s.restId !== id);
+      saveLocalState();
+      renderAdminAll();
+      try {
+        if (isCloudConnected && db) await db.collection("restaurants").doc(id).delete();
+        showToast("Deleted from Cloud Server.", "info");
+      } catch (e) {
+        showToast("Server delete error: " + e.message, "error");
+      }
+    }
+
+    // ---------- DIRECT PROOF LINKS PDF GENERATOR (jsPDF) ----------
+    function downloadProofPdf(restIdParam = "") {
+      const restId = restIdParam || document.getElementById("mailer-rest-select").value;
+      if (!restId) return showToast("Select a restaurant first.", "error");
+
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return showToast("Restaurant not found.", "error");
+
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      if (approved.length === 0) {
+        return showToast("No verified reviews yet for this restaurant.", "error");
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast("PDF engine still loading, please try again in 2 seconds.", "error");
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      let y = 18;
+
+      // Header Banner
+      doc.setFillColor(12, 12, 12);
+      doc.rect(0, 0, pageW, 34, "F");
+      doc.setTextColor(204, 255, 0);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(18);
+      doc.text("VERIFIED REVIEW PROOF REPORT", 14, 15);
+      doc.setTextColor(235, 235, 235);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(`Venue: ${rest.name}  |  ${rest.location || ""}`, 14, 23);
+      doc.text(`Total Verified Reviews: ${approved.length} / ${rest.targetCount || 100}  |  Generated: ${new Date().toLocaleString()}`, 14, 29);
+
+      y = 44;
+      doc.setTextColor(20, 20, 20);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("Live Google Maps Proof Links (Clickable)", 14, y);
+      y += 6;
+      doc.setDrawColor(200, 200, 200);
+      doc.line(14, y, pageW - 14, y);
+      y += 7;
+
+      approved.forEach((s, idx) => {
+        if (y > pageH - 22) {
+          doc.addPage();
+          y = 18;
+        }
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(20, 20, 20);
+        const dateStr = s.createdAt ? new Date(s.createdAt).toLocaleDateString() : "";
+        doc.text(`${idx + 1}. ${s.reviewerName || "Verified User"} (Review ID #${s.assignedReviewId ?? 0}) - ${dateStr}`, 14, y);
+        y += 5;
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.setTextColor(15, 98, 254);
+        const linkText = s.reviewUrl || "";
+        const wrapped = doc.splitTextToSize(linkText, pageW - 30);
+        doc.textWithLink(wrapped[0] || linkText, 18, y, { url: linkText });
+        y += 6 * Math.max(1, wrapped.length);
+
+        doc.setDrawColor(235, 235, 235);
+        doc.line(14, y - 2, pageW - 14, y - 2);
+        y += 3;
+      });
+
+      const safeFileName = (rest.name || "Restaurant").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "");
+      doc.save(`${safeFileName}_Proof_Links_${approved.length}.pdf`);
+      showToast(`Downloaded PDF with ${approved.length} proof links!`, "success");
+    }
+
+    // ---------- 6. ADMIN AUTO-VERIFY LOG & OVERRIDE ----------
+    function renderAdminQueue() {
+      const list = document.getElementById("admin-queue-list");
+      if (state.submissions.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No submissions logged yet.</div>`;
+        return;
+      }
+      list.innerHTML = [...state.submissions].reverse().map(s => {
+        const rest = state.restaurants.find(r => r.id === s.restId) || { name: s.restName || "Venue" };
+        return `
+          <div class="admin-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-white">${escapeHtml(rest.name)}</h4>
+                <p class="text-[11px] text-slate-400">User: <strong>${escapeHtml(s.reviewerName)}</strong> (${escapeHtml(s.userEmail || "Google")}) &bull; ID #${s.assignedReviewId}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${s.status === "approved" ? "bg-emerald-500/20 text-emerald-300" : s.status === "rejected" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}">${s.status}</span>
+            </div>
+            <div class="text-[11px] bg-slate-900/80 p-2.5 rounded-xl space-y-1">
+              <p class="text-slate-300">Method: <strong class="text-emerald-300">${escapeHtml(s.verifyMethod || "Auto-Verified")}</strong></p>
+              <p class="truncate">Live Review: <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="text-indigo-400 underline">${escapeHtml(s.reviewUrl)}</a></p>
+            </div>
+            <div class="flex gap-2">
+              ${s.status !== "approved" ? `<button type="button" onclick="decideSubmission('${escapeHtml(s.id)}', 'approved')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Approve (+${s.coins})</button>` : ""}
+              ${s.status !== "rejected" ? `<button type="button" onclick="decideSubmission('${escapeHtml(s.id)}', 'rejected')" class="flex-1 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-xs font-bold text-white">Revoke Reward</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function decideSubmission(subId, decision) {
+      const sub = state.submissions.find(s => s.id === subId);
+      if (!sub) return;
+      sub.status = decision;
+      saveLocalState();
+      renderAdminAll();
+      try {
+        if (isCloudConnected && db) await db.collection("submissions").doc(subId).set({ status: decision }, { merge: true });
+        if (decision === "approved") await checkLimitAndAutoComplete(sub.restId);
+        showToast(`Submission marked as ${decision} on server.`, decision === "approved" ? "success" : "info");
+      } catch (e) {
+        showToast("Server update error: " + e.message, "error");
+      }
+    }
+
+    // ---------- 7. AUTO-SCOUT AI ----------
+    async function runAutoScout() {
+      const region = document.getElementById("scout-region").value.trim();
+      const defaultCoins = parseInt(document.getElementById("scout-reward").value, 10) || 15;
+      const autoAdd = document.getElementById("scout-autoadd").checked;
+      const apiKey = state.settings.geminiKey;
+
+      if (!region) return showToast("Please enter a target city or country.", "error");
+      if (!apiKey) {
+        switchAdminTab("settings");
+        return showToast("Save your Gemini API Key under Settings & Cloud first.", "error");
+      }
+
+      const btn = document.getElementById("btn-run-scout");
+      btn.disabled = true;
+      btn.textContent = "Scouting Live...";
+
+      try {
+        const prompt = `Find 4 real upscale or mid-luxury restaurants in ${region} that currently have lower Google Maps ratings (between 2.5 and 4.3 stars). Return ONLY a raw JSON array (no markdown fences) with objects containing: name, location, rating, gmapUrl (Google Maps search URL), email (public business email or empty string).`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `API HTTP ${res.status}`);
+        const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+        const jsonMatch = rawText.match(/\[[\s\S]*\]/);
+        if (!jsonMatch) throw new Error("Unable to parse structured leads.");
+        const leads = JSON.parse(jsonMatch[0]);
+
+        state.scoutedLeads = leads.map((l, idx) => ({
+          id: "lead_" + Date.now() + "_" + idx,
+          name: l.name || "Unknown Venue",
+          location: l.location || region,
+          rating: l.rating || "3.8",
+          gmapUrl: l.gmapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.name + " " + region)}`,
+          email: l.email || "",
+          rewardCoins: defaultCoins
+        }));
+
+        if (autoAdd) {
+          for (const l of [...state.scoutedLeads]) await publishScoutLead(l.id, true);
+          showToast(`${leads.length} restaurants auto-published to server.`, "success");
+        } else {
+          showToast(`${leads.length} restaurant leads found.`, "success");
+        }
+        saveLocalState();
+        renderAdminAll();
+      } catch (err) {
+        showToast("Scout error: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Auto-Scout";
+      }
+    }
+
+    function renderScoutResults() {
+      const container = document.getElementById("scout-results");
+      if (!state.scoutedLeads || state.scoutedLeads.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">Run Auto-Scout to discover restaurant leads here.</div>`;
+        return;
+      }
+      container.innerHTML = state.scoutedLeads.map(l => `
+        <div class="admin-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h4 class="font-bold text-sm text-white">${escapeHtml(l.name)}</h4>
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">★ ${escapeHtml(String(l.rating))}</span>
+            </div>
+            <p class="text-[11px] text-slate-400">${escapeHtml(l.location)} &bull; ${escapeHtml(l.email || "Email not listed")}</p>
+          </div>
+          <button type="button" onclick="publishScoutLead('${escapeHtml(l.id)}')" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">1-Click Publish</button>
+        </div>
+      `).join("");
+    }
+
+    async function publishScoutLead(leadId, silent = false) {
+      const lead = state.scoutedLeads.find(l => l.id === leadId);
+      if (!lead) return;
+      const newId = "rest_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+      const newRest = {
+        id: newId, name: lead.name, location: lead.location, gmapUrl: lead.gmapUrl,
+        email: lead.email, rewardCoins: lead.rewardCoins || 15, targetCount: 100,
+        nextReviewId: 0, status: "active", createdAt: Date.now()
+      };
+      state.restaurants.unshift(newRest);
+      state.scoutedLeads = state.scoutedLeads.filter(l => l.id !== leadId);
+      saveLocalState();
+      try { if (isCloudConnected && db) await db.collection("restaurants").doc(newId).set(newRest); } catch (_) {}
+      if (!silent) {
+        renderAdminAll();
+        showToast(`${lead.name} is now live on all devices.`, "success");
+      }
+    }
+
+    // ---------- 8. PROOF BUNDLER & AUTO-MAILER ----------
+    function populateMailerDropdown() {
+      const sel = document.getElementById("mailer-rest-select");
+      const currentVal = sel.value;
+      sel.innerHTML = `<option value="">-- Select Restaurant --</option>` +
+        state.restaurants.map(r => {
+          const cnt = state.submissions.filter(s => s.restId === r.id && s.status === "approved").length;
+          return `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${cnt}/${r.targetCount || 100} Verified)</option>`;
+        }).join("");
+      if (currentVal && state.restaurants.some(r => r.id === currentVal)) sel.value = currentVal;
+    }
+
+    function loadProofBundle() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      const ws = document.getElementById("mailer-workspace");
+      if (!restId) return ws.classList.add("hidden");
+
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return ws.classList.add("hidden");
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+
+      ws.classList.remove("hidden");
+      document.getElementById("proof-rest-title").textContent = rest.name;
+      document.getElementById("proof-rest-email").textContent = rest.email || "No business email set";
+      document.getElementById("proof-count-badge").textContent = `${approved.length} Verified Live Reviews`;
+
+      document.getElementById("proof-links-list").innerHTML = approved.length === 0
+        ? `<p class="text-slate-400">No verified reviews for this venue yet.</p>`
+        : approved.map((s, i) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-900/70 px-3 py-2 rounded-xl">
+              <span class="truncate">${i + 1}. <strong>${escapeHtml(s.reviewerName)}</strong> (ID #${s.assignedReviewId})</span>
+              <a href="${escapeHtml(s.reviewUrl)}" target="_blank" rel="noopener" class="shrink-0 text-indigo-400 underline font-semibold">Live Link &rarr;</a>
+            </div>
+          `).join("");
+
+      const linksText = approved.map((s, i) => `${i + 1}. ${s.reviewerName}: ${s.reviewUrl}`).join("\n");
+      document.getElementById("mail-subject").value = `${approved.length} Verified Customer Reviews Delivered for ${rest.name}`;
+      document.getElementById("mail-body").value =
+`Hello ${rest.name} Team,
+
+We have coordinated ${approved.length} verified, live Google Maps reviews for ${rest.name} to strengthen your online dining reputation.
+
+Direct live proof links:
+${linksText || "(No verified links yet)"}
+
+Please let us know if you would like to continue expanding your verified review footprint.
+
+Best regards,
+Juy Partner Desk`;
+    }
+
+    async function draftEmailWithAI() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      if (!restId) return showToast("Select a restaurant first.", "error");
+      if (!state.settings.geminiKey) return showToast("Enter your Gemini API Key under Settings & Cloud.", "error");
+
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      const linksList = approved.map((s, i) => `${i + 1}. ${s.reviewerName} - ${s.reviewUrl}`).join("\n");
+
+      const btn = document.getElementById("btn-draft-ai");
+      btn.disabled = true;
+      btn.textContent = "Drafting...";
+
+      try {
+        const prompt = `Write a concise, persuasive B2B outreach email to the management of "${rest.name}" (${rest.location}) presenting ${approved.length} live verified Google Maps review links as proof of reputation uplift. Include these exact links:\n${linksList || "No links yet"}\nReturn ONLY JSON: {"subject": "...", "body": "..."}`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.settings.geminiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `API HTTP ${res.status}`);
+        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const match = txt.match(/\{[\s\S]*\}/);
+        if (!match) throw new Error("Failed to parse AI draft.");
+        const parsed = JSON.parse(match[0]);
+        document.getElementById("mail-subject").value = parsed.subject || "";
+        document.getElementById("mail-body").value = parsed.body || "";
+        showToast("AI email draft generated.", "success");
+      } catch (e) {
+        showToast("AI draft error: " + e.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "AI Draft Email";
+      }
+    }
+
+    async function dispatchViaWebhook(customPayload = null) {
+      if (!state.settings.webhookUrl) {
+        return showToast("Configure an Email Webhook URL under Settings & Cloud first.", "error");
+      }
+      const restId = document.getElementById("mailer-rest-select").value;
+      const rest = state.restaurants.find(r => r.id === restId);
+      const payload = customPayload || {
+        to: rest?.email || "",
+        restaurant: rest?.name || "",
+        subject: document.getElementById("mail-subject").value,
+        body: document.getElementById("mail-body").value,
+        sentAt: new Date().toISOString()
+      };
+      try {
+        const res = await fetch(state.settings.webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast("Dispatched to webhook.", "success");
+      } catch (e) {
+        showToast("Webhook error: " + e.message, "error");
+      }
+    }
+
+    function checkAutoDispatchTarget(restId) {
+      if (!state.settings.autoDispatch || !state.settings.webhookUrl) return;
+      const rest = state.restaurants.find(r => r.id === restId);
+      if (!rest) return;
+      const approved = state.submissions.filter(s => s.restId === restId && s.status === "approved");
+      if (approved.length === (Number(rest.targetCount) || 100)) {
+        const linksText = approved.map((s, i) => `${i + 1}. ${s.reviewerName}: ${s.reviewUrl}`).join("\n");
+        dispatchViaWebhook({
+          to: rest.email,
+          restaurant: rest.name,
+          subject: `Target Complete: ${approved.length} Verified Reviews for ${rest.name}`,
+          body: `Hello ${rest.name},\n\nAll ${approved.length} verified reviews are now live:\n${linksText}`,
+          autoDispatched: true
+        });
+      }
+    }
+
+    function openMailto() {
+      const restId = document.getElementById("mailer-rest-select").value;
+      const rest = state.restaurants.find(r => r.id === restId);
+      const to = encodeURIComponent(rest?.email || "");
+      const sub = encodeURIComponent(document.getElementById("mail-subject").value);
+      const body = encodeURIComponent(document.getElementById("mail-body").value);
+      window.location.href = `mailto:${to}?subject=${sub}&body=${body}`;
+    }
+
+    function copyEmailDraft() {
+      const full = `Subject: ${document.getElementById("mail-subject").value}\n\n${document.getElementById("mail-body").value}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(full)
+          .then(() => showToast("Email draft copied.", "success"))
+          .catch(() => fallbackCopy(full, "Email draft copied."));
+      } else {
+        fallbackCopy(full, "Email draft copied.");
+      }
+    }
+
+    // ---------- 9. PAYOUTS & SETTINGS ----------
+    function renderAdminPayouts() {
+      const list = document.getElementById("admin-payouts-list");
+      if (state.withdrawals.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No withdrawal requests yet.</div>`;
+        return;
+      }
+      list.innerHTML = [...state.withdrawals].reverse().map(w => `
+        <div class="admin-card rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="font-bold text-sm text-white">₹${w.amount} &rarr; ${escapeHtml(w.upiId)}</h4>
+            <p class="text-[11px] text-slate-400">${escapeHtml(w.userName)} (${escapeHtml(w.userEmail || "")}) &bull; ${new Date(w.createdAt).toLocaleString()}</p>
+          </div>
+          ${w.status === "paid"
+            ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">Paid</span>`
+            : w.status === "rejected"
+              ? `<span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold">Rejected</span>`
+              : `<div class="flex gap-1.5">
+                  <button type="button" onclick="markPayoutPaid('${escapeHtml(w.id)}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Mark Paid</button>
+                  <button type="button" onclick="rejectPayout('${escapeHtml(w.id)}')" class="px-3 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-xs font-bold text-white">Reject</button>
+                </div>`
+          }
+        </div>
+      `).join("");
+    }
+
+    async function markPayoutPaid(wdId) {
+      const w = state.withdrawals.find(x => x.id === wdId);
+      if (!w) return;
+      w.status = "paid";
+      saveLocalState();
+      renderAdminAll();
+      try { if (isCloudConnected && db) await db.collection("withdrawals").doc(wdId).set({ status: "paid" }, { merge: true }); } catch (_) {}
+      showToast("Payout marked as paid on server.", "success");
+    }
+
+    async function rejectPayout(wdId) {
+      const w = state.withdrawals.find(x => x.id === wdId);
+      if (!w) return;
+      w.status = "rejected";
+      saveLocalState();
+      renderAdminAll();
+      try { if (isCloudConnected && db) await db.collection("withdrawals").doc(wdId).set({ status: "rejected" }, { merge: true }); } catch (_) {}
+      showToast("Payout rejected & coins refunded on server.", "info");
+    }
+
+    async function saveAdminSettings() {
+      state.settings.instantVerify = document.getElementById("set-instant-verify").checked;
+      state.settings.requireScreenshot = document.getElementById("set-require-screenshot").checked;
+      state.settings.firebaseJson = document.getElementById("set-firebase-json").value.trim();
+      state.settings.geminiKey = document.getElementById("set-gemini-key").value.trim();
+      state.settings.webhookUrl = document.getElementById("set-webhook-url").value.trim();
+      state.settings.adminPin = document.getElementById("set-admin-pin").value.trim() || "1234";
+      state.settings.autoDispatch = document.getElementById("set-auto-dispatch").checked;
+      saveLocalState();
+      initCloudDatabase();
+      if (isCloudConnected && db) {
+        try {
+          await db.collection("config").doc("app").set({
+            instantVerify: state.settings.instantVerify,
+            requireScreenshot: state.settings.requireScreenshot,
+            autoDispatch: state.settings.autoDispatch,
+            adminPin: state.settings.adminPin
+          }, { merge: true });
+        } catch (e) {
+          showToast("Saved locally; server config error: " + e.message, "error");
+          return;
+        }
+      }
+      renderAdminAll();
+      showToast("Settings saved & synced to Cloud Server.", "success");
+    }
+
+    async function seedCloudDefaults() {
+      if (!isCloudConnected || !db) return showToast("Firebase Cloud not connected.", "error");
+      try {
+        for (const r of DEFAULT_STATE.restaurants) {
+          await db.collection("restaurants").doc(r.id).set(r, { merge: true });
+        }
+        showToast("Sample restaurants pushed to Cloud Server!", "success");
+      } catch (e) {
+        showToast("Sync error (check Firestore Rules): " + e.message, "error");
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // ---------- 10. INIT ----------
+    function handleHashRouting() {
+      if (window.location.hash === "#admin") {
+        if (document.getElementById("admin-portal").classList.contains("hidden")) {
+          openAdminGate();
+        }
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initCloudDatabase();
+      initNetlifyAuth();
+      handleHashRouting();
+    });
+
+    window.addEventListener("hashchange", handleHashRouting);
+  </script>
+</body>
+</html>
